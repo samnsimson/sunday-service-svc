@@ -1,4 +1,4 @@
 import { CreateUsers1764500000000 } from './1764500000000-CreateUsers.js';
+import { AuthTables1796062434540 } from './1796062434540-AuthTables.js';
 
-/** Every migration, in order (the apps are bundled, so no glob loading). */
-export const MIGRATIONS = [CreateUsers1764500000000];
+export const MIGRATIONS = [CreateUsers1764500000000, AuthTables1796062434540];

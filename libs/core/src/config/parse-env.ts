@@ -1,37 +1,50 @@
-import { z } from 'zod';
+import { type ClassConstructor, plainToInstance, Transform } from 'class-transformer';
+import { type ValidationError, validateSync } from 'class-validator';
 
 export class EnvValidationError extends Error {
     constructor(
         readonly namespace: string,
-        readonly issues: z.core.$ZodIssue[],
+        readonly problems: string[],
     ) {
-        // Only variable names and messages: never echo the values, they may be secrets.
-        super(
-            `Invalid environment configuration (${namespace}):\n${issues.map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`).join('\n')}`,
-        );
+        super(`Invalid environment configuration (${namespace}):\n${problems.map((p) => `  - ${p}`).join('\n')}`);
         this.name = 'EnvValidationError';
     }
 }
 
-/**
- * Parses the env vars one config domain needs. Called inside each `registerAs` factory,
- * so a missing or malformed variable fails boot with the variable's name.
- */
-export function parseEnv<T extends z.ZodType>(namespace: string, schema: T, source: Record<string, unknown> = process.env): z.output<T> {
-    const result = schema.safeParse(source);
-    if (!result.success) {
-        throw new EnvValidationError(namespace, result.error.issues);
-    }
-    return result.data;
+function describe(errors: ValidationError[]): string[] {
+    return errors.flatMap((error) =>
+        Object.values(error.constraints ?? {}).map((message) => (message.startsWith(error.property) ? message : `${error.property}: ${message}`)),
+    );
 }
 
-/** `a, b,c` → `['a', 'b', 'c']`. */
-export const commaList = z
-    .string()
-    .default('')
-    .transform((value) =>
-        value
-            .split(',')
-            .map((item) => item.trim())
-            .filter(Boolean),
+export function parseEnv<T extends object>(namespace: string, schema: ClassConstructor<T>, source: Record<string, unknown> = process.env): T {
+    const present = Object.fromEntries(Object.entries(source).filter(([, value]) => !(typeof value === 'string' && value.trim() === '')));
+    const env = plainToInstance(schema, present, { exposeDefaultValues: true });
+    const errors = validateSync(env, { forbidUnknownValues: false, stopAtFirstError: true });
+    if (errors.length) throw new EnvValidationError(namespace, describe(errors));
+    return env;
+}
+
+export const ToInt = () =>
+    Transform(({ value }) => {
+        return typeof value === 'string' && /^-?\d+$/.test(value.trim()) ? Number(value) : value;
+    });
+
+export const ToBool = () =>
+    Transform(({ value }) => {
+        if (typeof value !== 'string') return value;
+        const normalised = value.trim().toLowerCase();
+        if (['true', '1', 'yes', 'on'].includes(normalised)) return true;
+        if (['false', '0', 'no', 'off'].includes(normalised)) return false;
+        return value;
+    });
+
+export const ToList = () =>
+    Transform(({ value }) =>
+        typeof value === 'string'
+            ? value
+                  .split(',')
+                  .map((item) => item.trim())
+                  .filter(Boolean)
+            : (value ?? []),
     );

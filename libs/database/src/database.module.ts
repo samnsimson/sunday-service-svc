@@ -7,6 +7,7 @@ import { ClsModule } from 'nestjs-cls';
 import type { AppConfig } from '@app/core';
 import { buildDataSourceOptions } from './data-source.options.js';
 import { ENTITIES } from './entities/index.js';
+import { REPOSITORIES } from './repositories/index.js';
 
 @Global()
 @Module({
@@ -28,6 +29,7 @@ import { ENTITIES } from './entities/index.js';
             }),
         ]),
     ],
-    exports: [TypeOrmModule],
+    providers: [...REPOSITORIES],
+    exports: [TypeOrmModule, ...REPOSITORIES],
 })
 export class DatabaseModule {}

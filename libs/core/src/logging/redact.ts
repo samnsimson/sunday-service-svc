@@ -1,8 +1,3 @@
-/**
- * Keys whose values must never reach logs or Observe: tokens, OTP codes,
- * presigned URLs, transcript text and storage keys (they contain user ids).
- * Compared case-insensitively, ignoring `-` and `_`.
- */
 export const SENSITIVE_KEYS = [
     'authorization',
     'cookie',
@@ -27,7 +22,6 @@ export const SENSITIVE_KEYS = [
     'expoPushToken',
 ] as const;
 
-/** The subset handed to Observe's own redaction (it already masks names ending in token/secret/key). */
 export const OBSERVE_REDACTION_KEYS = ['code', 'otp', 'codeHash', 'rawNonce', 'uploadUrl', 'audioUrl', 'transcript', 'audioKey', 'storageKey'];
 
 export const REDACTED = '[REDACTED]';
@@ -39,7 +33,6 @@ export function isSensitiveKey(key: string): boolean {
     return SENSITIVE.has(normalise(key));
 }
 
-/** Deep copy of `value` with sensitive keys masked. Safe on cycles. */
 export function redact<T>(value: T, seen = new WeakSet<object>()): T {
     if (value === null || typeof value !== 'object') return value;
     if (seen.has(value)) return '[Circular]' as T;
@@ -52,7 +45,6 @@ export function redact<T>(value: T, seen = new WeakSet<object>()): T {
     return out as T;
 }
 
-/** `jane.doe@example.com` → `j***@example.com`, for log lines that need some hint of who. */
 export function maskEmail(email: string): string {
     const at = email.indexOf('@');
     if (at <= 0) return REDACTED;

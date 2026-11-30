@@ -4,7 +4,6 @@ import { ErrorCode, type ErrorResponse } from '@app/contracts';
 import { AppException, errorCodeForStatus } from './app-exception.js';
 import type { RequestWithId } from '../http/request-id.middleware.js';
 
-/** Errors raised by Express middleware (body-parser) before Nest sees the request. */
 interface HttpLikeError {
     status?: number;
     statusCode?: number;
@@ -19,10 +18,6 @@ function isHttpLikeError(value: unknown): value is HttpLikeError & Error {
     return typeof status === 'number' && status >= 400 && status < 600 && (value as HttpLikeError).expose === true;
 }
 
-/**
- * Turns every error into `{ statusCode, code, message, details?, requestId? }`.
- * 5xx messages are generic; the real error is logged (never with request bodies).
- */
 export function toErrorResponse(exception: unknown): ErrorResponse {
     if (exception instanceof AppException) {
         return {

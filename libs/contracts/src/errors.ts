@@ -1,6 +1,3 @@
-import { z } from 'zod';
-
-/** Machine-readable error codes returned in every error response (`code`). */
 export const ErrorCode = {
     VALIDATION_FAILED: 'VALIDATION_FAILED',
     UNAUTHORIZED: 'UNAUTHORIZED',
@@ -21,16 +18,10 @@ export const ErrorCode = {
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
-export const ErrorCodeSchema = z.enum(Object.values(ErrorCode) as [ErrorCode, ...ErrorCode[]]);
-
-/** The one error shape every endpoint returns. */
-export const ErrorResponseSchema = z
-    .object({
-        statusCode: z.number().int(),
-        code: ErrorCodeSchema,
-        message: z.string(),
-        details: z.unknown().optional(),
-        requestId: z.string().optional(),
-    })
-    .meta({ id: 'ErrorResponse' });
-export type ErrorResponse = z.infer<typeof ErrorResponseSchema>;
+export interface ErrorResponse {
+    statusCode: number;
+    code: ErrorCode;
+    message: string;
+    details?: unknown;
+    requestId?: string;
+}

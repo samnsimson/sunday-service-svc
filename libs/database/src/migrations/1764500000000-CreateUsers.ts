@@ -4,7 +4,6 @@ export class CreateUsers1764500000000 implements MigrationInterface {
     name = 'CreateUsers1764500000000';
 
     async up(queryRunner: QueryRunner): Promise<void> {
-        // gen_random_uuid() is built into Postgres 13+; citext backs case-insensitive emails.
         await queryRunner.query(`CREATE EXTENSION IF NOT EXISTS citext`);
         await queryRunner.query(`
             CREATE TABLE "users" (
@@ -28,6 +27,5 @@ export class CreateUsers1764500000000 implements MigrationInterface {
 
     async down(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query(`DROP TABLE "users"`);
-        // citext is left installed: other databases objects may use it.
     }
 }

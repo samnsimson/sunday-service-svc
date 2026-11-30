@@ -1,0 +1,24 @@
+import { Injectable } from '@nestjs/common';
+import { PassportStrategy } from '@nestjs/passport';
+import type { Request } from 'express';
+import { Strategy } from 'passport-custom';
+import { validateOrThrow } from '@app/core';
+import { GoogleSignInDto, type SessionDto } from '../dto/index.js';
+import { AuthService } from '../services/auth.service.js';
+import { clientContext } from '../types/auth.types.js';
+import { GoogleIdTokenVerifier } from '../verifiers/google-id-token.verifier.js';
+
+@Injectable()
+export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
+    constructor(
+        private readonly verifier: GoogleIdTokenVerifier,
+        private readonly auth: AuthService,
+    ) {
+        super();
+    }
+
+    async validate(req: Request): Promise<SessionDto> {
+        const identity = await this.verifier.verify(validateOrThrow(GoogleSignInDto, req.body));
+        return this.auth.signInWithIdentity(identity, clientContext(req));
+    }
+}

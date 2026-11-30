@@ -1,10 +1,6 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { ErrorCode } from '@app/contracts';
 
-/**
- * The exception services throw. The global filter turns it into
- * `{ statusCode, code, message, details? }`.
- */
 export class AppException extends HttpException {
     constructor(
         readonly code: ErrorCode,
@@ -32,7 +28,6 @@ export class AppException extends HttpException {
     }
 }
 
-/** Default error code for a bare HTTP status (when something threw a plain `HttpException`). */
 export function errorCodeForStatus(status: number): ErrorCode {
     switch (status) {
         case 400:

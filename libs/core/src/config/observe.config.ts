@@ -1,13 +1,21 @@
 import { registerAs } from '@nestjs/config';
-import { z } from 'zod';
+import { IsOptional, IsString } from 'class-validator';
 import { parseEnv } from './parse-env.js';
 
-const ObserveEnvSchema = z.object({
-    OBSERVE_APP_KEY: z.string().min(1).optional(),
-    OBSERVE_APP_SECRET: z.string().min(1).optional(),
-});
+class ObserveEnv {
+    @IsOptional()
+    @IsString()
+    OBSERVE_APP_KEY?: string;
+
+    @IsOptional()
+    @IsString()
+    OBSERVE_APP_SECRET?: string;
+}
 
 export const observeConfig = registerAs('observeConfig', () => {
-    const env = parseEnv('observeConfig', ObserveEnvSchema);
-    return { appKey: env.OBSERVE_APP_KEY, appSecret: env.OBSERVE_APP_SECRET };
+    const env = parseEnv('observeConfig', ObserveEnv);
+    return {
+        appKey: env.OBSERVE_APP_KEY,
+        appSecret: env.OBSERVE_APP_SECRET,
+    };
 });

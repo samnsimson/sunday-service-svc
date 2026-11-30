@@ -1,18 +1,32 @@
 import { Module } from '@nestjs/common';
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
-import { StandardSchemaValidationPipe } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { createObserveModule } from '@nestjs/observe';
-import { AllExceptionsFilter, CoreModule, observeOptionsFactory, validationExceptionFactory } from '@app/core';
+import { ThrottlerGuard } from '@nestjs/throttler';
+import { AllExceptionsFilter, CoreModule, createValidationPipe, observeOptionsFactory } from '@app/core';
 import { DatabaseModule } from '@app/database';
+import { ThrottlingModule } from './common/throttling/throttling.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
-    imports: [CoreModule, ObserveModule.forRootAsync(observeOptionsFactory('sunday-service-svc')), DatabaseModule, HealthModule],
+    imports: [
+        CoreModule,
+        ObserveModule.forRootAsync(observeOptionsFactory('sunday-service-svc')),
+        DatabaseModule,
+        ThrottlingModule,
+        HealthModule,
+        AuthModule,
+        UsersModule,
+    ],
     providers: [
-        { provide: APP_PIPE, useValue: new StandardSchemaValidationPipe({ exceptionFactory: validationExceptionFactory }) },
+        { provide: APP_PIPE, useFactory: createValidationPipe },
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
+        { provide: APP_GUARD, useExisting: JwtAuthGuard },
+        { provide: APP_GUARD, useClass: ThrottlerGuard },
     ],
 })
 export class AppModule {}

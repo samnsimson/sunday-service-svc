@@ -16,6 +16,7 @@ export function buildDataSourceOptions({ url, logging }: DatabaseConnectionConfi
         migrations: MIGRATIONS,
         migrationsTableName: 'typeorm_migrations',
         namingStrategy: new SnakeNamingStrategy(),
+        uuidExtension: 'pgcrypto',
         synchronize: false,
         migrationsRun: false,
         logging: logging ? ['query', 'error', 'migration'] : ['error', 'migration'],

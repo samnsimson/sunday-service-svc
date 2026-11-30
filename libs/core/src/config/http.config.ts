@@ -1,13 +1,23 @@
 import { registerAs } from '@nestjs/config';
-import { z } from 'zod';
-import { commaList, parseEnv } from './parse-env.js';
+import { IsInt, IsString, Max, Min } from 'class-validator';
+import { parseEnv, ToInt, ToList } from './parse-env.js';
 
-const HttpEnvSchema = z.object({
-    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-    CORS_ORIGINS: commaList,
-});
+class HttpEnv {
+    @ToInt()
+    @Min(1)
+    @Max(65535)
+    @IsInt()
+    PORT = 3000;
+
+    @ToList()
+    @IsString({ each: true })
+    CORS_ORIGINS: string[] = [];
+}
 
 export const httpConfig = registerAs('httpConfig', () => {
-    const env = parseEnv('httpConfig', HttpEnvSchema);
-    return { port: env.PORT, corsOrigins: env.CORS_ORIGINS };
+    const env = parseEnv('httpConfig', HttpEnv);
+    return {
+        port: env.PORT,
+        corsOrigins: env.CORS_ORIGINS,
+    };
 });

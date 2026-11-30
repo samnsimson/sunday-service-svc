@@ -1,12 +1,16 @@
 import { registerAs } from '@nestjs/config';
-import { z } from 'zod';
+import { IsDefined, IsUrl } from 'class-validator';
 import { parseEnv } from './parse-env.js';
 
-const RedisEnvSchema = z.object({
-    REDIS_URL: z.url({ protocol: /^rediss?$/, error: 'must be a redis:// or rediss:// URL' }),
-});
+class RedisEnv {
+    @IsUrl({ protocols: ['redis', 'rediss'], require_protocol: true, require_tld: false }, { message: 'REDIS_URL must be a redis:// or rediss:// URL' })
+    @IsDefined({ message: '$property is required' })
+    REDIS_URL!: string;
+}
 
 export const redisConfig = registerAs('redisConfig', () => {
-    const env = parseEnv('redisConfig', RedisEnvSchema);
-    return { url: env.REDIS_URL };
+    const env = parseEnv('redisConfig', RedisEnv);
+    return {
+        url: env.REDIS_URL,
+    };
 });

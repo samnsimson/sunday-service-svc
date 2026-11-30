@@ -1,0 +1,113 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { ErrorCode } from '@app/contracts';
+import { type AppConfig, AppException } from '@app/core';
+import { RefreshTokensRepository, type TransactionalAdapterTypeOrm, TransactionHost, type UserEntity, UsersRepository } from '@app/database';
+import type { ClientContext } from '../types/auth.types.js';
+
+export interface IssuedAccessToken {
+    token: string;
+    expiresAt: Date;
+}
+
+export interface IssuedTokens {
+    accessToken: string;
+    accessTokenExpiresAt: Date;
+    refreshToken: string;
+}
+
+type RotationOutcome = { kind: 'rotated'; user: UserEntity; refreshToken: string } | { kind: 'reused' } | { kind: 'invalid' };
+
+export function hashRefreshToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
+}
+
+@Injectable()
+export class TokenService {
+    constructor(
+        private readonly jwt: JwtService,
+        private readonly config: ConfigService<AppConfig, true>,
+        private readonly refreshTokens: RefreshTokensRepository,
+        private readonly users: UsersRepository,
+        private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
+    ) {}
+
+    private get auth() {
+        return this.config.get('authConfig', { infer: true });
+    }
+
+    async signAccessToken(userId: string): Promise<IssuedAccessToken> {
+        const { accessTtlSeconds, issuer, audience } = this.auth;
+        const token = await this.jwt.signAsync(
+            { typ: 'access' },
+            { subject: userId, jwtid: randomUUID(), expiresIn: accessTtlSeconds, issuer, audience, algorithm: 'HS256' },
+        );
+        return { token, expiresAt: new Date(Date.now() + accessTtlSeconds * 1000) };
+    }
+
+    async issueForNewSession(userId: string, client: ClientContext): Promise<IssuedTokens> {
+        const refreshToken = await this.createRefreshToken(userId, randomUUID(), client);
+        return this.withAccessToken(userId, refreshToken.raw);
+    }
+
+    async rotate(presented: string, client: ClientContext): Promise<{ user: UserEntity; tokens: IssuedTokens }> {
+        const outcome = await this.txHost.withTransaction(async (): Promise<RotationOutcome> => {
+            const current = await this.refreshTokens.findByHashForUpdate(hashRefreshToken(presented));
+            if (!current) return { kind: 'invalid' };
+
+            if (current.revokedAt) {
+                await this.refreshTokens.revokeFamily(current.userId, current.familyId, 'reuse_detected');
+                return { kind: 'reused' };
+            }
+            if (current.expiresAt.getTime() <= Date.now()) return { kind: 'invalid' };
+
+            const user = await this.users.findActiveById(current.userId);
+            if (!user) return { kind: 'invalid' };
+
+            const next = await this.createRefreshToken(user.id, current.familyId, client);
+            await this.refreshTokens.markRotated(user.id, current.id, next.id);
+            return { kind: 'rotated', user, refreshToken: next.raw };
+        });
+
+        // Thrown outside the transaction, so the family revocation above is committed.
+        if (outcome.kind === 'reused') {
+            throw AppException.unauthorized('Refresh token was already used; please sign in again', ErrorCode.REFRESH_TOKEN_REUSED);
+        }
+        if (outcome.kind === 'invalid') {
+            throw AppException.unauthorized('Refresh token is invalid or expired', ErrorCode.REFRESH_TOKEN_INVALID);
+        }
+        return { user: outcome.user, tokens: await this.withAccessToken(outcome.user.id, outcome.refreshToken) };
+    }
+
+    async revokePresented(userId: string, presented: string): Promise<void> {
+        const token = await this.refreshTokens.findOwnedByHash(userId, hashRefreshToken(presented));
+        if (token) {
+            await this.refreshTokens.revokeFamily(userId, token.familyId, 'logout');
+        }
+    }
+
+    revokeAll(userId: string, reason: 'logout_all' | 'account_deleted' = 'logout_all'): Promise<number> {
+        return this.refreshTokens.revokeAllForUser(userId, reason);
+    }
+
+    private async createRefreshToken(userId: string, familyId: string, client: ClientContext): Promise<{ id: string; raw: string }> {
+        const raw = randomBytes(32).toString('base64url');
+        const expiresAt = new Date(Date.now() + this.auth.refreshTtlDays * 86_400_000);
+        const row = await this.refreshTokens.create({
+            userId,
+            familyId,
+            tokenHash: hashRefreshToken(raw),
+            expiresAt,
+            userAgent: client.userAgent,
+            ip: client.ip,
+        });
+        return { id: row.id, raw };
+    }
+
+    private async withAccessToken(userId: string, refreshToken: string): Promise<IssuedTokens> {
+        const access = await this.signAccessToken(userId);
+        return { accessToken: access.token, accessTokenExpiresAt: access.expiresAt, refreshToken };
+    }
+}

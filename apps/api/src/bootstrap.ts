@@ -9,17 +9,16 @@ export const JSON_BODY_LIMIT = '1mb';
 
 export function configureApp(app: NestExpressApplication): void {
     const config = app.get<ConfigService<AppConfig, true>>(ConfigService);
+    const origins = config.get('httpConfig.corsOrigins', { infer: true });
 
-    app.use(requestIdMiddleware);
     app.use(helmet());
+    app.use(requestIdMiddleware);
     app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
     app.useBodyParser('urlencoded', { limit: JSON_BODY_LIMIT, extended: false });
     app.set('trust proxy', 1);
     app.disable('x-powered-by');
 
-    const origins = config.get('httpConfig.corsOrigins', { infer: true });
     app.enableCors({ origin: origins.length ? origins : false });
-
     app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
     app.enableShutdownHooks();
 
@@ -30,6 +29,9 @@ export function setupSwagger(app: NestExpressApplication): void {
     const document = SwaggerModule.createDocument(
         app,
         new DocumentBuilder().setTitle('Selah API').setDescription('Backend for the Selah sermon notes app.').setVersion('1').addBearerAuth().build(),
+        {
+            operationIdFactory: (controllerKey: string, methodKey: string) => `${controllerKey.replace(/Controller$/, '')}_${methodKey}`,
+        },
     );
     SwaggerModule.setup('docs', app, document, { jsonDocumentUrl: 'docs/openapi.json' });
 }

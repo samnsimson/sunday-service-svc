@@ -1,8 +1,9 @@
-import { Check, Column, Entity } from 'typeorm';
+import { Check, Column, Entity, Index } from 'typeorm';
 import { Translation } from '@app/contracts';
 import { BaseEntity } from './base.entity.js';
 
 @Entity('users')
+@Index('users_email_unique', ['email'], { unique: true, where: '"deleted_at" IS NULL' })
 @Check('users_translation_check', `"translation" IN ('KJV', 'WEB')`)
 export class UserEntity extends BaseEntity {
     @Column({ type: 'citext', unique: true, nullable: true })

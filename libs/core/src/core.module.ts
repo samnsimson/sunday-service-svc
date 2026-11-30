@@ -6,21 +6,10 @@ import { CONFIGS } from './config/index.js';
 import type { RequestWithId } from './http/request-id.middleware.js';
 import { RedisModule } from './redis/redis.module.js';
 
-/**
- * Config (each domain validated on boot), the CLS store and the shared Redis client.
- * Import once per app.
- */
 @Global()
 @Module({
     imports: [
-        ConfigModule.forRoot({
-            isGlobal: true,
-            // The npm scripts pass `--env-file .env`; this keeps it working when started another way.
-            envFilePath: '.env',
-            load: CONFIGS,
-        }),
-        // One CLS context per HTTP request, keyed by the request id (`cls.getId()`).
-        // The worker has no middleware: `@Transactional()` opens a context when there is none.
+        ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env', load: CONFIGS }),
         ClsModule.forRoot({
             global: true,
             middleware: {

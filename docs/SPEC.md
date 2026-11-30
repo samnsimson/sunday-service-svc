@@ -30,7 +30,7 @@ Selah records a Sunday sermon on the phone and turns it into notes (summary, key
   - **Auth** is hand-rolled with **Passport** (`@nestjs/passport`, `passport-jwt`, `passport-custom`) and **JWT** (`@nestjs/jwt`). Don't use `@nestjs/authentication` or a hosted auth provider.
   - **Database** is **PostgreSQL via TypeORM** (`@nestjs/typeorm`, `typeorm`, `pg`). Don't use Drizzle or Prisma.
   - **AI** is the **Vercel AI SDK** (`ai` + `@ai-sdk/*` providers). Don't use `@nestjs/ai` or raw provider SDKs.
-  - **Validation** uses **Zod** schemas from the shared contracts library, through Nest's `StandardSchemaValidationPipe` (`@Body({ schema })`). Don't use class-validator.
+  - **Validation** uses **class-validator + class-transformer DTO classes** through Nest's global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`). Every DTO property also carries `@ApiProperty`, because the mobile app's client and types are generated from the OpenAPI document with **hey-api** (`@hey-api/openapi-ts`). **Zod is used only with the Vercel AI SDK** (structured output schemas in `libs/ai`).
   - **Queue** is **BullMQ** (`@nestjs/bullmq`) on Redis.
 - **First-party Nest packages to prefer** (per `AGENTS.md`):
   - `@nestjs/config`, `@nestjs/throttler`, `@nestjs/terminus`, `@nestjs/swagger`, `@nestjs/schedule`
@@ -52,14 +52,14 @@ Selah records a Sunday sermon on the phone and turns it into notes (summary, key
 | DB | PostgreSQL 16+, TypeORM, `pg`, migrations only (`synchronize: false`) |
 | Cache / queue | Redis 7, BullMQ via `@nestjs/bullmq` |
 | Auth | Passport (`passport-jwt`, `passport-custom`), `@nestjs/jwt`, `jose` (Apple/Google ID-token verification via JWKS), `argon2` not needed (no passwords) |
-| Validation | Zod 4 schemas in `libs/contracts`, `StandardSchemaValidationPipe` |
+| Validation | class-validator + class-transformer DTOs, global `ValidationPipe`. Zod only for AI SDK schemas (`libs/ai`) |
 | AI | Vercel AI SDK `ai` + `@ai-sdk/anthropic` (notes) + a transcription provider package (see 10.3) |
 | Storage | S3-compatible (AWS S3 in prod, MinIO locally) |
 | Email | `@nestjs/mail` with a transactional provider (Postmark / Resend / SES) |
 | Audio | `ffmpeg` binary in the worker image (`fluent-ffmpeg` not required; spawn `ffmpeg` directly) |
 | Docs | `@nestjs/swagger` OpenAPI at `/docs` (non-prod only) |
 | Observability | NestJS Observe (already wired in `app.module.ts`) |
-| Tests | Vitest unit + e2e, Testcontainers (Postgres, Redis, MinIO) or docker compose |
+| Tests | Deferred for now (see 13). Vitest is installed for when specs are added back. |
 | Lint/format | oxlint (`bun run lint`), Prettier |
 
 ---
@@ -101,7 +101,6 @@ sunday-service-svc/
             decorators/
               public.decorator.ts
               current-user.decorator.ts
-            auth.service.spec.ts, otp.service.spec.ts, token.service.spec.ts
           users/
             users.module.ts
             users.controller.ts      # /v1/me
@@ -133,7 +132,6 @@ sunday-service-svc/
             devices.service.ts
           health/
             health.controller.ts     # terminus: db, redis
-      test/                          # e2e specs (*.e2e-spec.ts)
     worker/
       src/
         main.ts                      # NestFactory.createApplicationContext (no HTTP)
@@ -153,9 +151,9 @@ sunday-service-svc/
         maintenance/
           cleanup.scheduler.ts             # @nestjs/schedule: expire OTPs, prune revoked tokens, abandoned uploads
   libs/
-    core/            # config (Zod env schema), errors + exception filter, logger helpers, clock, ids, pagination
+    core/            # config (class-validator env classes), errors + exception filter, validation pipe, logger helpers, clock, ids, pagination
     database/        # TypeORM config, naming strategy, base entity, entities, repositories, migrations, transaction helper
-    contracts/       # Zod schemas + inferred types for every request/response, enums, SermonNotes schema, error codes
+    contracts/       # shared enums, error codes and constants (framework-free; no request/response schemas)
     bible/           # book table, reference parser, verse lookup (KJV/WEB JSON assets), OSIS helpers
     ai/              # AI SDK wiring: model registry, transcription service, notes generator, verse extractor, prompts
     storage/         # S3 client wrapper: presign PUT/GET, head, copy, delete, key builders
@@ -166,7 +164,8 @@ sunday-service-svc/
 ```
 
 Rules for libraries:
-- `libs/contracts` and `libs/bible` are **framework-free** (no Nest imports) so they can later be published to the mobile app (see 14).
+- `libs/contracts` and `libs/bible` are **framework-free** (no Nest imports).
+- Request/response DTOs live in each api module's `dto/` folder (`modules/<name>/dto/*.dto.ts`), next to `controllers/`, `services/` and `types/`.
 - The other libs export Nest modules (`CoreModule`, `DatabaseModule`, `StorageModule`, `AiModule`, `QueueModule`, `MailModule`) plus their services.
 - `apps/api` and `apps/worker` must never import from each other. Anything shared lives in `libs/`.
 
@@ -174,7 +173,7 @@ Rules for libraries:
 
 ## 5. Configuration
 
-`libs/core/config` defines a Zod schema for env vars. `ConfigModule.forRoot({ validate })` fails fast on boot. Typed access goes through a small `AppConfigService` (no `process.env` reads outside it).
+`libs/core/config` has one file per config domain (`registerAs('databaseConfig', …)`, …). Each declares its env vars as a class-validator class and validates them inside its factory, so boot fails fast on a bad value. Code reads config through `ConfigService<AppConfig, true>` (`config.get('databaseConfig', { infer: true })`); nothing else reads `process.env`. Feature-only domains (auth, mail) are loaded with `ConfigModule.forFeature()` in the module that needs them.
 
 | Var | Example / notes |
 | --- | --- |
@@ -212,7 +211,7 @@ Commit a `.env.example`. Never commit `.env`.
 - Soft delete uses `@DeleteDateColumn deleted_at` where marked.
 - **ESM + TypeORM relations:** wrap relation property types in `Relation<T>` (`import type { Relation } from 'typeorm'`) to avoid circular-import crashes under ESM.
 - Migrations live in `libs/database/src/migrations/`, generated with the TypeORM CLI against an ESM `data-source.ts`. Add scripts: `migration:generate`, `migration:run`, `migration:revert`. Raw SQL is fine in migrations for `tsvector`, GIN indexes, `citext`, enums and check constraints.
-- `synchronize: false` everywhere, including tests (tests run migrations).
+- `synchronize: false` everywhere.
 
 ### 6.2 Tables
 
@@ -492,7 +491,7 @@ All sign-in responses return `{ accessToken, accessTokenExpiresAt, refreshToken,
 | `GET /s/:id` (public, `@Public()`, unversioned) | Server-rendered HTML page: title, date, summary, points, verse refs. **Never** audio or transcript. `noindex`. 404 if revoked/deleted |
 | `GET /health` | Terminus: db + redis |
 
-Swagger: register every route. Zod schemas from `libs/contracts` are converted with Zod 4's `z.toJSONSchema` if `@nestjs/swagger` doesn't pick them up automatically. Check the current docs.
+Swagger: register every route with typed request **and** response DTOs (`@ApiOkResponse({ type })`, `@ApiBody` where a guard reads the body, `ErrorResponseDto` as the default response, named enums via `enumName`). The OpenAPI document at `/docs/openapi.json` is the source for the hey-api client, so it must be complete. Operation ids are `<Controller>_<method>` (e.g. `Auth_apple` → `authApple()`). The rspack builder can't run the Swagger CLI plugin, so `@ApiProperty` is written by hand.
 
 ---
 
@@ -512,7 +511,7 @@ Swagger: register every route. Zod schemas from `libs/contracts` are converted w
 ## 10. Processing pipeline (worker)
 
 ### 10.1 Queue
-- Queue `sermon-processing`. Job name `process-sermon`, payload `{ sermonId, fromStep? }`, validated by a Zod schema in `libs/queue`.
+- Queue `sermon-processing`. Job name `process-sermon`, payload `{ sermonId, fromStep? }`, validated by the `ProcessSermonJob` class-validator DTO in `libs/queue`.
 - `jobId = sermonId:{attempt}` prevents duplicates.
 - Options: `attempts: 3`, exponential backoff (30 s base), `removeOnComplete: 1000`.
 - Concurrency per worker: 2 (configurable).
@@ -525,7 +524,7 @@ Swagger: register every route. Zod schemas from `libs/contracts` are converted w
 ### 10.2 Steps
 1. **merge-audio**: download the chunks to a temp dir, run `ffmpeg -f concat -safe 0 -i list.txt -c copy audio.m4a` (re-encode only if concat fails), upload, save `audio_key` and `duration_ms`. Always clean up the temp files.
 2. **transcribe**: through `TranscriptionService` (10.3). Speaker labels and word/segment timestamps on. Store `transcript` jsonb as segments with absolute ms.
-3. **find-segment**: pick the main speaker by longest total speaking time with the fewest breaks and take their longest continuous span (merging gaps < 90 s). Save `sermon_start_ms`/`end_ms`. If speaker labels are missing, use the whole recording. Pure function in `libs/ai/segment.ts` with unit tests.
+3. **find-segment**: pick the main speaker by longest total speaking time with the fewest breaks and take their longest continuous span (merging gaps < 90 s). Save `sermon_start_ms`/`end_ms`. If speaker labels are missing, use the whole recording. Pure function in `libs/ai/segment.ts`.
 4. **extract-verses**:
    - (a) the deterministic parser from `libs/bible` over the segment text (explicit refs like "John 3:16", "Romans chapter 8 verse 28", "First Corinthians 13")
    - (b) an AI SDK call for implicit references (structured output, below)
@@ -552,7 +551,7 @@ In `libs/ai`:
 ```ts
 import { generateText, Output, NoObjectGeneratedError } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
-import { SermonNotesSchema } from '@app/contracts';
+import { SermonNotesSchema } from './schemas/sermon-notes.schema.js'; // Zod, libs/ai
 
 const { output } = await generateText({
   model: anthropic(config.ai.notesModel),
@@ -563,7 +562,7 @@ const { output } = await generateText({
 ```
 
 - Current AI SDK versions generate structured data with `generateText` + `Output.object({ schema })`, and throw `NoObjectGeneratedError` when the model can't produce a valid object. Retry once on that error. Confirm the exact API against the installed version.
-- `SermonNotesSchema` (Zod, in `libs/contracts`):
+- `SermonNotesSchema` (Zod, in `libs/ai/schemas`, used only by the AI SDK; the API response is a separate DTO):
 
   ```ts
   {
@@ -596,15 +595,14 @@ const { output } = await generateText({
 
 ## 11. Shared libraries in detail
 
-- **`libs/contracts`**: Zod schemas for every request body, query, param and response, plus inferred TS types, enums (`SermonStatus`, `Translation`, `ErrorCode`), `SermonNotesSchema` and `TranscriptSegmentSchema`. No Nest imports.
+- **`libs/contracts`**: shared enums (`SermonStatus`, `Translation`, `AuthProvider`), `ErrorCode`, the `ErrorResponse` interface and constants like page limits. No Nest imports, no validation library. Request/response shapes are DTO classes in the api; clients get typed contracts from OpenAPI via hey-api.
 - **`libs/bible`**:
   - `books.ts` (66 books: OSIS code, names, aliases incl. spoken forms "First John", "1st John", "Song of Songs")
   - `parse-reference.ts` (text → refs with offsets)
   - `format.ts` (`JHN.15.5` ↔ "John 15:5")
   - `lookup.ts` (verse text from bundled `kjv.json` / `web.json`, both public domain)
-  - heavy unit tests (≥ 40 cases)
   - no Nest imports
-- **`libs/ai`**: `AiModule`, `TranscriptionService`, `NotesGeneratorService`, `VerseExtractorService`, `segment.ts`, prompts. Providers are created from config in one `model-registry.ts`.
+- **`libs/ai`**: `AiModule`, `TranscriptionService`, `NotesGeneratorService`, `VerseExtractorService`, `segment.ts`, prompts, and the Zod schemas the AI SDK needs (`SermonNotesSchema`, `TranscriptSegmentSchema`, `VerseCandidateSchema`). Providers are created from config in one `model-registry.ts`.
 - **`libs/storage`**: `StorageService.presignPut/presignGet/head/delete/copy`, key builders.
 - **`libs/queue`**: queue names, job schemas, `QueueModule.register()` shared config.
 - **`libs/database`**: entities, repositories, `TransactionHelper`, naming strategy, data source, migrations.
@@ -621,8 +619,8 @@ const { output } = await generateText({
   - global 120 req/min/user
   - auth endpoints per 7.2
   - `chunks` presign 60/min/sermon
-- All IDs in paths are validated as UUIDs (Zod) before reaching services.
-- Ownership enforced in repositories (section 2). E2E tests prove that user A can't read, edit, presign or stream user B's sermon (404 everywhere).
+- All IDs in paths are validated as UUIDs (`ParseUUIDPipe`) before reaching services.
+- Ownership enforced in repositories (section 2): user A can't read, edit, presign or stream user B's sermon (404 everywhere).
 - Refresh-token reuse revokes the family. Logout revokes. Account deletion revokes all.
 - Share pages escape all user text, send `noindex`, and include no audio or transcript.
 - Presigned URLs ≤ 15 min, bound to content type/length.
@@ -640,24 +638,12 @@ const { output } = await generateText({
   - `start:api`, `start:worker` (watch mode)
   - `migration:*`
   - `seed` (a demo user + 2 sermons with notes, matching the app mocks)
-- Unit tests (Vitest), next to files (`*.spec.ts`):
-  - services with mocked repositories (`vi.fn()`)
-  - `libs/bible` parser
-  - `segment.ts`
-  - OTP and token services
-  - notes post-validation
-- E2E tests (`apps/api/test/*.e2e-spec.ts`), against real Postgres/Redis/MinIO (Testcontainers or compose), with migrations run and external providers mocked:
-  - full email OTP sign-in
-  - refresh rotation + reuse detection
-  - Apple/Google with locally signed test JWTs and a stubbed JWKS
-  - upload → finish → pipeline with a fake `TranscriptionService` and a fake notes model (AI SDK mock model, `MockLanguageModel` from `ai/test` if available in the installed version)
-  - ownership 404s
-  - search
+- **Automated tests are deferred (developer decision, 2026-11-30).** Don't write unit (`*.spec.ts`) or e2e (`*.e2e-spec.ts`) specs for now. Vitest stays installed (`bun run test` passes with no test files), so specs can be added back later without setup.
+- Verify each phase by hand instead: run the app against docker compose and exercise the endpoints through Swagger (`/docs`) or curl.
 - Commands that must pass before any phase is "done":
   - `bun run lint`
   - `bunx tsc --noEmit -p tsconfig.json`
-  - `bun run test`
-  - `bun run test:e2e`
+  - `bun run build`
 
 ---
 
@@ -668,7 +654,7 @@ const { output } = await generateText({
   - React Query hooks keep their names
 - Status:
   - the processing screen uses `GET /v1/sermons/:id/events` (SSE, e.g. `react-native-sse`), falling back to polling `/status` every 3 s
-- Types: for now the app copies types from the OpenAPI spec (`openapi-typescript`). Later, publish `libs/contracts` and `libs/bible` as a private package (or move both repos into one workspace). Keep those two libs framework-free so this stays easy.
+- Types and API client: generated from the OpenAPI document (`/docs/openapi.json`) with **hey-api** (`@hey-api/openapi-ts`). Regenerate whenever the API changes.
 - Auth screens:
   - Welcome uses the official Apple/Google buttons
   - `expo-apple-authentication` provides `identityToken` + nonce
@@ -680,7 +666,7 @@ const { output } = await generateText({
 
 ## 15. Build phases and acceptance criteria
 
-Finish and verify one phase before starting the next. Each phase ends with lint, typecheck, unit and e2e tests green, and a short summary of what changed.
+Finish and verify one phase before starting the next. Each phase ends with lint, typecheck and build green, a manual check of its "done when", and a short summary of what changed.
 
 1. **B0: Foundations.**
    - Monorepo conversion (`apps/api`, `apps/worker`, all libs scaffolded)
@@ -689,12 +675,12 @@ Finish and verify one phase before starting the next. Each phase ends with lint,
    - *Done when:* `docker compose up` + `bun run start:api` serves `/health` green and `/docs`.
 2. **B1: Auth.**
    - all tables in 7, OTP email (dev: log the code only in `development`), Apple, Google, refresh rotation, logout, `/me` CRUD + deletion, global JWT guard, throttling
-   - *Done when:* every e2e auth scenario passes, including reuse detection, OTP lockout after 5 attempts, and no account enumeration.
+   - *Done when:* every auth flow works when exercised by hand, including reuse detection, OTP lockout after 5 attempts, and no account enumeration.
 3. **B2: Sermons & notes CRUD.**
-   - sermon tables, repositories, all read/edit endpoints, edit/restore semantics, library search with snippets, verse index, `libs/bible` with tests, seed script
-   - *Done when:* the seeded sermons can be fully browsed and edited through Swagger, and ownership e2e tests pass.
+   - sermon tables, repositories, all read/edit endpoints, edit/restore semantics, library search with snippets, verse index, `libs/bible`, seed script
+   - *Done when:* the seeded sermons can be fully browsed and edited through Swagger, and another user's sermons return 404 everywhere.
 4. **B3: Uploads.**
-   - storage lib, chunk presign/complete/finish, MinIO e2e, abandoned-upload scheduler
+   - storage lib, chunk presign/complete/finish, abandoned-upload scheduler
    - *Done when:* a scripted client uploads 3 chunks and `finish` enqueues exactly one job, even when called twice.
 5. **B4: Worker pipeline.**
    - all steps, AI SDK integration, status publishing + SSE, retries/resume, push notifications, `processing_runs`
