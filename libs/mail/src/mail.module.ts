@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { InMemoryMailTransport, LogMailTransport, type MailTransport, MailModule as NestMailModule, PostmarkTransport, ResendTransport } from '@nestjs/mail';
-import { type AppConfig, authConfig, mailConfig } from '@app/core';
+import { type AppConfig, AppConfigService, authConfig, mailConfig } from '@app/core';
 import { OtpMail } from './otp.mail.js';
 import { OtpMailer } from './otp-mailer.service.js';
 
@@ -24,9 +24,9 @@ function createTransport({ transport, providerApiKey }: AppConfig['mailConfig'])
         ConfigModule.forFeature(authConfig),
         NestMailModule.forRootAsync({
             imports: [ConfigModule.forFeature(mailConfig)],
-            inject: [ConfigService],
-            useFactory: (config: ConfigService<AppConfig, true>) => {
-                const mail = config.get('mailConfig', { infer: true });
+            inject: [AppConfigService],
+            useFactory: (config: AppConfigService) => {
+                const mail = config.get('mailConfig');
                 return { from: mail.from, transport: createTransport(mail), retry: 2 };
             },
         }),

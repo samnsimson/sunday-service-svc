@@ -1,18 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { type AppConfig, AppException } from '@app/core';
+import { AppConfigService, AppException } from '@app/core';
 import { UserStatusCache } from '../../users/user-status.cache.js';
 import type { AccessTokenClaims, AuthUser } from '../types/auth.types.js';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     constructor(
-        config: ConfigService<AppConfig, true>,
+        config: AppConfigService,
         private readonly userStatus: UserStatusCache,
     ) {
-        const auth = config.get('authConfig', { infer: true });
+        const auth = config.get('authConfig');
         super({
             jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
             secretOrKey: auth.accessSecret,

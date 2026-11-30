@@ -1,15 +1,14 @@
 import { VersioningType } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
-import { type AppConfig, requestIdMiddleware } from '@app/core';
+import { AppConfigService, requestIdMiddleware } from '@app/core';
 
 export const JSON_BODY_LIMIT = '1mb';
 
 export function configureApp(app: NestExpressApplication): void {
-    const config = app.get<ConfigService<AppConfig, true>>(ConfigService);
-    const origins = config.get('httpConfig.corsOrigins', { infer: true });
+    const config = app.get(AppConfigService);
+    const origins = config.get('httpConfig.corsOrigins');
 
     app.use(helmet());
     app.use(requestIdMiddleware);
@@ -22,7 +21,7 @@ export function configureApp(app: NestExpressApplication): void {
     app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
     app.enableShutdownHooks();
 
-    if (!config.get('appConfig.isProduction', { infer: true })) setupSwagger(app);
+    if (!config.get('appConfig.isProduction')) setupSwagger(app);
 }
 
 export function setupSwagger(app: NestExpressApplication): void {

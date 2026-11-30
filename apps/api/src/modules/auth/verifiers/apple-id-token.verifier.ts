@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { type JWTPayload, type JWTVerifyGetKey, jwtVerify } from 'jose';
 import { AuthProvider } from '@app/contracts';
-import { type AppConfig, AppException } from '@app/core';
+import { AppConfigService, AppException } from '@app/core';
 import type { AppleSignInDto } from '../dto/index.js';
 import type { VerifiedIdentity } from '../types/auth.types.js';
 import { APPLE_ISSUER, APPLE_JWKS } from './jwks.providers.js';
@@ -17,11 +16,11 @@ interface AppleClaims extends JWTPayload {
 export class AppleIdTokenVerifier {
     constructor(
         @Inject(APPLE_JWKS) private readonly jwks: JWTVerifyGetKey,
-        private readonly config: ConfigService<AppConfig, true>,
+        private readonly config: AppConfigService,
     ) {}
 
     async verify({ identityToken, rawNonce, fullName }: AppleSignInDto): Promise<VerifiedIdentity> {
-        const audience = this.config.get('authConfig.appleBundleIds', { infer: true });
+        const audience = this.config.get('authConfig.appleBundleIds');
         if (!audience.length) throw AppException.unauthorized('Sign in with Apple is not configured');
 
         let payload: AppleClaims;

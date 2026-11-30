@@ -1,9 +1,8 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { ErrorCode } from '@app/contracts';
-import { type AppConfig, AppException } from '@app/core';
+import { AppConfigService, AppException } from '@app/core';
 import { RefreshTokensRepository, type TransactionalAdapterTypeOrm, TransactionHost, type UserEntity, UsersRepository } from '@app/database';
 import type { ClientContext } from '../types/auth.types.js';
 
@@ -28,14 +27,14 @@ export function hashRefreshToken(token: string): string {
 export class TokenService {
     constructor(
         private readonly jwt: JwtService,
-        private readonly config: ConfigService<AppConfig, true>,
+        private readonly config: AppConfigService,
         private readonly refreshTokens: RefreshTokensRepository,
         private readonly users: UsersRepository,
         private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     ) {}
 
     private get auth() {
-        return this.config.get('authConfig', { infer: true });
+        return this.config.get('authConfig');
     }
 
     async signAccessToken(userId: string): Promise<IssuedAccessToken> {

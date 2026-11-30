@@ -7,6 +7,7 @@ import type { mailConfig } from './mail.config.js';
 import { observeConfig } from './observe.config.js';
 import { redisConfig } from './redis.config.js';
 
+export * from './app-config.service.js';
 export * from './app.config.js';
 export * from './auth.config.js';
 export * from './database.config.js';

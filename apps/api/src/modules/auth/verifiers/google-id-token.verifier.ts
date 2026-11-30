@@ -1,8 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { type JWTPayload, type JWTVerifyGetKey, jwtVerify } from 'jose';
 import { AuthProvider } from '@app/contracts';
-import { type AppConfig, AppException } from '@app/core';
+import { AppConfigService, AppException } from '@app/core';
 import type { GoogleSignInDto } from '../dto/index.js';
 import type { VerifiedIdentity } from '../types/auth.types.js';
 import { GOOGLE_ISSUERS, GOOGLE_JWKS } from './jwks.providers.js';
@@ -17,11 +16,11 @@ interface GoogleClaims extends JWTPayload {
 export class GoogleIdTokenVerifier {
     constructor(
         @Inject(GOOGLE_JWKS) private readonly jwks: JWTVerifyGetKey,
-        private readonly config: ConfigService<AppConfig, true>,
+        private readonly config: AppConfigService,
     ) {}
 
     async verify({ idToken }: GoogleSignInDto): Promise<VerifiedIdentity> {
-        const audience = this.config.get('authConfig.googleClientIds', { infer: true });
+        const audience = this.config.get('authConfig.googleClientIds');
         if (!audience.length) throw AppException.unauthorized('Google sign-in is not configured');
 
         let payload: GoogleClaims;

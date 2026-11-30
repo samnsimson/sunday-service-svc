@@ -1,7 +1,6 @@
 import { Global, Inject, Injectable, Logger, Module, OnApplicationShutdown } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
-import type { AppConfig } from '../config/index.js';
+import { AppConfigService } from '../config/index.js';
 
 export const REDIS_CLIENT = Symbol('REDIS_CLIENT');
 
@@ -22,10 +21,10 @@ class RedisLifecycle implements OnApplicationShutdown {
     providers: [
         {
             provide: REDIS_CLIENT,
-            inject: [ConfigService],
-            useFactory: (config: ConfigService<AppConfig, true>) => {
+            inject: [AppConfigService],
+            useFactory: (config: AppConfigService) => {
                 const logger = new Logger('Redis');
-                const client = new Redis(config.get('redisConfig.url', { infer: true }), { lazyConnect: false, maxRetriesPerRequest: 3 });
+                const client = new Redis(config.get('redisConfig.url'), { lazyConnect: false, maxRetriesPerRequest: 3 });
                 client.on('error', (err: Error) => logger.warn(`Redis error: ${err.message}`));
                 return client;
             },

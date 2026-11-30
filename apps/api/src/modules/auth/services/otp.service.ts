@@ -1,8 +1,7 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { ErrorCode } from '@app/contracts';
-import { type AppConfig, AppException, maskEmail } from '@app/core';
+import { AppConfigService, AppException, maskEmail } from '@app/core';
 import { EmailOtpsRepository, type TransactionalAdapterTypeOrm, TransactionHost } from '@app/database';
 import { OtpMailer } from '@app/mail';
 
@@ -20,18 +19,18 @@ export class OtpService {
     constructor(
         private readonly otps: EmailOtpsRepository,
         private readonly mailer: OtpMailer,
-        private readonly config: ConfigService<AppConfig, true>,
+        private readonly config: AppConfigService,
         private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     ) {}
 
     hash(email: string, code: string): string {
-        const secret = this.config.get('authConfig.otpHmacSecret', { infer: true });
+        const secret = this.config.get('authConfig.otpHmacSecret');
         return createHmac('sha256', secret).update(`${email.toLowerCase()}:${code}`).digest('hex');
     }
 
     async start(email: string, requestedIp: string | null): Promise<void> {
         const code = generateOtpCode();
-        const ttlMinutes = this.config.get('authConfig.otpTtlMinutes', { infer: true });
+        const ttlMinutes = this.config.get('authConfig.otpTtlMinutes');
 
         await this.txHost.withTransaction(async () => {
             await this.otps.supersedeUnconsumed(email);

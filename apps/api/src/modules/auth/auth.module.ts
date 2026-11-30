@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
-import { type AppConfig, authConfig } from '@app/core';
+import { AppConfigService, authConfig } from '@app/core';
 import { MailModule } from '@app/mail';
 import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './controllers/auth.controller.js';
@@ -24,9 +24,9 @@ import { JWKS_PROVIDERS } from './verifiers/jwks.providers.js';
         PassportModule,
         JwtModule.registerAsync({
             imports: [ConfigModule.forFeature(authConfig)],
-            inject: [ConfigService],
-            useFactory: (config: ConfigService<AppConfig, true>) => {
-                const { accessSecret, issuer, audience } = config.get('authConfig', { infer: true });
+            inject: [AppConfigService],
+            useFactory: (config: AppConfigService) => {
+                const { accessSecret, issuer, audience } = config.get('authConfig');
                 return {
                     secret: accessSecret,
                     signOptions: { algorithm: 'HS256', issuer, audience },
