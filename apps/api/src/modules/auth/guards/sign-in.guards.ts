@@ -28,3 +28,10 @@ export class EmailOtpAuthGuard extends AuthGuard('email-otp') {
         return rethrow(err, user);
     }
 }
+
+@Injectable()
+export class PasswordAuthGuard extends AuthGuard('password') {
+    override handleRequest<TUser>(err: unknown, user: TUser | false): TUser {
+        return rethrow(err, user);
+    }
+}

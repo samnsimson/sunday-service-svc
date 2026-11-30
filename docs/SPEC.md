@@ -14,7 +14,7 @@
 
 Selah records a Sunday sermon on the phone and turns it into notes (summary, key points, Bible verses, quotes, takeaways). The backend:
 
-1. Signs users in: Apple, Google, or a 6-digit email code. Issues our own JWT access tokens and rotating refresh tokens.
+1. Signs users in: Apple, Google, a 6-digit email code, or email + password. Issues our own JWT access tokens and rotating refresh tokens.
 2. Takes audio uploads in chunks (direct to object storage through presigned URLs).
 3. Runs a background pipeline: merge audio → transcribe → find the sermon segment → extract verses → generate notes → save. It reports status as it goes.
 4. Serves sermons, notes, edits (with "restore AI original"), library search and the verse index.
@@ -51,7 +51,7 @@ Selah records a Sunday sermon on the phone and turns it into notes (summary, key
 | HTTP adapter | Keep `@nestjs/platform-express` for now (Passport + SSE well-trodden). `NodeAdapter` can be evaluated later. |
 | DB | PostgreSQL 16+, TypeORM, `pg`, migrations only (`synchronize: false`) |
 | Cache / queue | Redis 7, BullMQ via `@nestjs/bullmq` |
-| Auth | Passport (`passport-jwt`, `passport-custom`), `@nestjs/jwt`, `jose` (Apple/Google ID-token verification via JWKS), `argon2` not needed (no passwords) |
+| Auth | Passport (`passport-jwt`, `passport-custom`), `@nestjs/jwt`, `jose` (Apple/Google ID-token verification via JWKS), password hashing with `scrypt` from `node:crypto` (no native dependency) |
 | Validation | class-validator + class-transformer DTOs, global `ValidationPipe`. Zod only for AI SDK schemas (`libs/ai`) |
 | AI | Vercel AI SDK `ai` + `@ai-sdk/anthropic` (notes) + a transcription provider package (see 10.3) |
 | Storage | S3-compatible (AWS S3 in prod, MinIO locally) |
@@ -158,7 +158,7 @@ sunday-service-svc/
     ai/              # AI SDK wiring: model registry, transcription service, notes generator, verse extractor, prompts
     storage/         # S3 client wrapper: presign PUT/GET, head, copy, delete, key builders
     queue/           # queue names, job payload schemas, BullMQ module config shared by api + worker
-    mail/            # OTP email templates + sender
+    mail/            # account email templates (sign-in code, verification, password reset, welcome) + sender
   docker-compose.yml # postgres, redis, minio (+ createbuckets)
   docs/SPEC.md       # this file
 ```
@@ -219,6 +219,7 @@ Commit a `.env.example`. Never commit `.env`.
 - `id`
 - `email citext unique null`
 - `email_verified_at timestamptz null`
+- `password_hash text null` (`scrypt$N$r$p$salt$hash`; never selected by default; cleared when another provider first verifies the email)
 - `display_name text null`
 - `church text null`
 - `default_preacher text null`
@@ -239,13 +240,14 @@ Commit a `.env.example`. Never commit `.env`.
 **email_otps**
 - `id`
 - `email citext`
+- `purpose text default 'sign_in'` (check in `sign_in`, `verify_email`, `reset_password`)
 - `code_hash text` (HMAC, never the code)
 - `expires_at`
 - `attempts int default 0`
 - `consumed_at null`
 - `requested_ip inet null`
 - `created_at`
-- index `(email, created_at desc)`
+- index `(email, purpose, created_at desc)`
 
 **refresh_tokens**
 - `id`
@@ -396,6 +398,12 @@ Each one:
 | Welcome → Continue with Google | `POST /v1/auth/google` `{ idToken }` | `google` (passport-custom) |
 | Email → Send code | `POST /v1/auth/email/start` `{ email }` → **202** always | none (`@Public()`) |
 | Verify code → Verify and continue | `POST /v1/auth/email/verify` `{ email, code }` | `email-otp` (passport-custom) |
+| Password → Create account | `POST /v1/auth/password/sign-up` `{ email, password, displayName? }` → **202** always | none (`@Public()`) |
+| Password → Confirm email | `POST /v1/auth/password/verify-email` `{ email, code }` → session | none (`@Public()`) |
+| Password → Resend code | `POST /v1/auth/password/resend-verification` `{ email }` → **202** always | none (`@Public()`) |
+| Password → Sign in | `POST /v1/auth/password/sign-in` `{ email, password }` | `password` (passport-custom) |
+| Password → Forgot password | `POST /v1/auth/password/forgot` `{ email }` → **202** always | none (`@Public()`) |
+| Password → Reset password | `POST /v1/auth/password/reset` `{ email, code, password }` → **204** | none (`@Public()`) |
 | any → token refresh | `POST /v1/auth/refresh` `{ refreshToken }` | none (`@Public()`) |
 | Me → Sign out | `POST /v1/auth/logout` `{ refreshToken }` | `jwt` |
 | Me → Sign out everywhere | `POST /v1/auth/logout-all` | `jwt` |
@@ -426,6 +434,18 @@ All sign-in responses return `{ accessToken, accessTokenExpiresAt, refreshToken,
 - throttle **3 per 10 min per email** and **10 per hour per IP** (`@nestjs/throttler` with Redis storage and a custom tracker for the email key)
 - the email template matches the app's tone, with the code large and copy-friendly
 
+**Email + password** (`PasswordAuthService`):
+- passwords are 8–128 characters, hashed with scrypt (N=2^15, r=8, p=1); unknown emails still run a hash so timing doesn't reveal accounts
+- verification and reset codes use `OtpService` with their own `purpose`, so a code for one purpose never works for another
+- sign-up on an unverified email replaces its password and sends a new code; on a verified email it does nothing (still 202)
+- no session until the email is verified: password sign-in on an unverified account returns 403 `EMAIL_NOT_VERIFIED`; wrong credentials return 401 `INVALID_CREDENTIALS`
+- verify-email marks the email verified and returns a session with `isNewUser: true`
+- forgot-password sends a reset code to any active account, including Apple/Google/code-only accounts, which lets them set a password
+- reset sets the password, marks the email verified, and revokes every refresh token (`password_reset`)
+- sign-up, resend and forgot use the OTP throttles; sign-in allows 10 per 15 min per email and 30 per hour per IP
+
+**Emails** go through the `mail` BullMQ queue and are sent by the worker: sign-in code, verification code, password reset code, and a welcome email when a new user with an email is created (after the transaction commits; job id `welcome-{userId}`).
+
 **Account linking:**
 - A sign-in finds `auth_identities` by `(provider, subject)`.
 - If none exists and the verified email matches an existing user, **link** to that user (Apple/Google emails count as verified; Apple private-relay addresses simply won't match).
@@ -455,7 +475,7 @@ All sign-in responses return `{ accessToken, accessTokenExpiresAt, refreshToken,
 
 - URI versioning `/v1`.
 - JSON with camelCase fields. Map snake_case DB rows to contract types in services, never in controllers.
-- **Errors** use one shape from a global exception filter: `{ statusCode, code, message, details? }`. `code` comes from an enum in `libs/contracts` (`VALIDATION_FAILED`, `UNAUTHORIZED`, `REFRESH_TOKEN_REUSED`, `OTP_INVALID`, `OTP_EXPIRED`, `OTP_LOCKED`, `NOT_FOUND`, `UPLOAD_INCOMPLETE`, `RATE_LIMITED`, …).
+- **Errors** use one shape from a global exception filter: `{ statusCode, code, message, details? }`. `code` comes from an enum in `libs/contracts` (`VALIDATION_FAILED`, `UNAUTHORIZED`, `REFRESH_TOKEN_REUSED`, `OTP_INVALID`, `OTP_EXPIRED`, `OTP_LOCKED`, `INVALID_CREDENTIALS`, `EMAIL_NOT_VERIFIED`, `NOT_FOUND`, `UPLOAD_INCOMPLETE`, `RATE_LIMITED`, …).
 - **Pagination** is cursor-based: `?cursor=&limit=` (max 50), returning `{ items, nextCursor }`.
 
 | Method & path | Purpose |
@@ -607,7 +627,7 @@ const { output } = await generateText({
 - **`libs/queue`**: queue names, job schemas, `QueueModule.register()` shared config.
 - **`libs/database`**: entities, repositories, `TransactionHelper`, naming strategy, data source, migrations.
 - **`libs/core`**: config, `AppException` + error codes mapping, global exception filter, request-id interceptor, logger redaction helpers.
-- **`libs/mail`**: `MailModule`, `OtpMailer.send(email, code)`.
+- **`libs/mail`**: `MailModule`, `AccountMailer` (`sendSignInCode`, `sendVerificationCode`, `sendPasswordResetCode`, `sendWelcome`).
 
 ---
 

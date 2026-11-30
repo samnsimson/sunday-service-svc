@@ -12,6 +12,9 @@ export class UserEntity extends BaseEntity {
     @Column({ type: 'timestamptz', nullable: true })
     emailVerifiedAt: Date | null;
 
+    @Column({ type: 'text', nullable: true, select: false })
+    passwordHash?: string | null;
+
     @Column({ type: 'text', nullable: true })
     displayName: string | null;
 

@@ -1,9 +1,9 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { ErrorCode } from '@app/contracts';
+import { ErrorCode, OtpPurpose } from '@app/contracts';
 import { AppConfigService, AppException, maskEmail } from '@app/core';
 import { EmailOtpsRepository, type TransactionalAdapterTypeOrm, TransactionHost } from '@app/database';
-import { MailQueue } from '@app/queue';
+import { type CodeMailJob, MailQueue } from '@app/queue';
 
 export const OTP_MAX_ATTEMPTS = 5;
 
@@ -15,6 +15,12 @@ export function generateOtpCode(): string {
 @Injectable()
 export class OtpService {
     private readonly logger = new Logger(OtpService.name);
+
+    private readonly senders: Record<OtpPurpose, (job: CodeMailJob) => Promise<void>> = {
+        [OtpPurpose.SIGN_IN]: (job) => this.mailQueue.sendSignInCode(job),
+        [OtpPurpose.VERIFY_EMAIL]: (job) => this.mailQueue.sendVerificationCode(job),
+        [OtpPurpose.RESET_PASSWORD]: (job) => this.mailQueue.sendPasswordResetCode(job),
+    };
 
     constructor(
         private readonly otps: EmailOtpsRepository,
@@ -28,25 +34,25 @@ export class OtpService {
         return createHmac('sha256', secret).update(`${email.toLowerCase()}:${code}`).digest('hex');
     }
 
-    async start(email: string, requestedIp: string | null): Promise<void> {
+    async send(purpose: OtpPurpose, email: string, requestedIp: string | null): Promise<void> {
         const code = generateOtpCode();
         const ttlMinutes = this.config.get('authConfig.otpTtlMinutes');
         const expiresAt = new Date(Date.now() + ttlMinutes * 60_000);
 
         await this.txHost.withTransaction(async () => {
-            await this.otps.supersedeUnconsumed(email);
-            await this.otps.create({ email, codeHash: this.hash(email, code), expiresAt, requestedIp });
+            await this.otps.supersedeUnconsumed(email, purpose);
+            await this.otps.create({ email, purpose, codeHash: this.hash(email, code), expiresAt, requestedIp });
         });
 
         try {
-            await this.mailQueue.sendOtp({ email, code, expiresAt: expiresAt.toISOString() });
+            await this.senders[purpose]({ email, code, expiresAt: expiresAt.toISOString() });
         } catch (err) {
-            this.logger.error(`Queueing sign-in code email to ${maskEmail(email)} failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+            this.logger.error(`Queueing ${purpose} code email to ${maskEmail(email)} failed: ${err instanceof Error ? err.message : 'unknown error'}`);
         }
     }
 
-    async verify(email: string, code: string): Promise<void> {
-        const otp = await this.otps.findLatestUnconsumed(email);
+    async verify(purpose: OtpPurpose, email: string, code: string): Promise<void> {
+        const otp = await this.otps.findLatestUnconsumed(email, purpose);
         if (!otp) throw this.invalid();
         if (otp.attempts >= OTP_MAX_ATTEMPTS) throw this.locked();
         if (otp.expiresAt.getTime() <= Date.now()) {

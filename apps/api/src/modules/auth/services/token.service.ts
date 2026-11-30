@@ -87,7 +87,7 @@ export class TokenService {
         }
     }
 
-    revokeAll(userId: string, reason: 'logout_all' | 'account_deleted' = 'logout_all'): Promise<number> {
+    revokeAll(userId: string, reason: 'logout_all' | 'account_deleted' | 'password_reset' = 'logout_all'): Promise<number> {
         return this.refreshTokens.revokeAllForUser(userId, reason);
     }
 

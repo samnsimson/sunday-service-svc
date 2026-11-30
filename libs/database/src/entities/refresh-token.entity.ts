@@ -42,4 +42,4 @@ export class RefreshTokenEntity extends BaseEntity {
     lastUsedAt: Date | null;
 }
 
-export type RefreshTokenRevokeReason = 'rotated' | 'reuse_detected' | 'logout' | 'logout_all' | 'account_deleted';
+export type RefreshTokenRevokeReason = 'rotated' | 'reuse_detected' | 'logout' | 'logout_all' | 'account_deleted' | 'password_reset';

@@ -1,5 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { maskEmail } from '@app/core';
 import { AuthIdentitiesRepository, type TransactionalAdapterTypeOrm, TransactionHost, type UserEntity, UsersRepository } from '@app/database';
+import { MailQueue } from '@app/queue';
 import { toUser } from '../../users/user.mapper.js';
 import type { SessionDto } from '../dto/session.dto.js';
 import type { ClientContext, VerifiedIdentity } from '../types/auth.types.js';
@@ -7,19 +9,37 @@ import { type IssuedTokens, TokenService } from './token.service.js';
 
 @Injectable()
 export class AuthService {
+    private readonly logger = new Logger(AuthService.name);
+
     constructor(
         private readonly users: UsersRepository,
         private readonly identities: AuthIdentitiesRepository,
         private readonly tokens: TokenService,
         private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
+        private readonly mailQueue: MailQueue,
     ) {}
 
-    signInWithIdentity(identity: VerifiedIdentity, client: ClientContext): Promise<SessionDto> {
-        return this.txHost.withTransaction(async () => {
+    async signInWithIdentity(identity: VerifiedIdentity, client: ClientContext): Promise<SessionDto> {
+        const { user, session } = await this.txHost.withTransaction(async () => {
             const { user, isNewUser } = await this.resolveUser(identity);
-            const tokens = await this.tokens.issueForNewSession(user.id, client);
-            return this.toSession(user, tokens, isNewUser);
+            return { user, session: await this.startSession(user, client, isNewUser) };
         });
+        if (session.isNewUser) await this.sendWelcome(user);
+        return session;
+    }
+
+    async startSession(user: UserEntity, client: ClientContext, isNewUser: boolean): Promise<SessionDto> {
+        const tokens = await this.tokens.issueForNewSession(user.id, client);
+        return this.toSession(user, tokens, isNewUser);
+    }
+
+    async sendWelcome(user: UserEntity): Promise<void> {
+        if (!user.email) return;
+        try {
+            await this.mailQueue.sendWelcome({ userId: user.id, email: user.email, displayName: user.displayName });
+        } catch (err) {
+            this.logger.error(`Queueing welcome email to ${maskEmail(user.email)} failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+        }
     }
 
     async refresh(refreshToken: string, client: ClientContext): Promise<SessionDto> {
@@ -78,6 +98,7 @@ export class AuthService {
         let changed = false;
         if (identity.emailVerified && !user.emailVerifiedAt && identity.email && user.email?.toLowerCase() === identity.email.toLowerCase()) {
             await this.users.markEmailVerified(user.id);
+            await this.users.setPasswordHash(user.id, null);
             changed = true;
         }
         if (identity.displayName && !user.displayName) {

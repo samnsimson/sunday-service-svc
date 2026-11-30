@@ -2,8 +2,8 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { InMemoryMailTransport, LogMailTransport, type MailTransport, MailModule as NestMailModule, PostmarkTransport, ResendTransport } from '@nestjs/mail';
 import { type AppConfig, AppConfigService, authConfig, mailConfig } from '@app/core';
-import { OtpMail } from './otp.mail.js';
-import { OtpMailer } from './otp-mailer.service.js';
+import { AccountMailer } from './account-mailer.service.js';
+import { PasswordResetMail, SignInCodeMail, VerifyEmailMail, WelcomeMail } from './templates/index.js';
 
 function createTransport({ transport, providerApiKey }: AppConfig['mailConfig']): MailTransport {
     switch (transport) {
@@ -31,7 +31,7 @@ function createTransport({ transport, providerApiKey }: AppConfig['mailConfig'])
             },
         }),
     ],
-    providers: [OtpMail, OtpMailer],
-    exports: [OtpMailer],
+    providers: [SignInCodeMail, VerifyEmailMail, PasswordResetMail, WelcomeMail, AccountMailer],
+    exports: [AccountMailer],
 })
 export class MailModule {}

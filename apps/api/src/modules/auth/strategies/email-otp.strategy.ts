@@ -3,7 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import type { Request } from 'express';
 import { Strategy } from 'passport-custom';
 import { validateOrThrow } from '@app/core';
-import { AuthProvider } from '@app/contracts';
+import { AuthProvider, OtpPurpose } from '@app/contracts';
 import { EmailVerifyDto, type SessionDto } from '../dto/index.js';
 import { AuthService } from '../services/auth.service.js';
 import { clientContext } from '../types/auth.types.js';
@@ -20,7 +20,7 @@ export class EmailOtpStrategy extends PassportStrategy(Strategy, 'email-otp') {
 
     async validate(req: Request): Promise<SessionDto> {
         const { email, code } = validateOrThrow(EmailVerifyDto, req.body);
-        await this.otp.verify(email, code);
+        await this.otp.verify(OtpPurpose.SIGN_IN, email, code);
         return this.auth.signInWithIdentity(
             { provider: AuthProvider.EMAIL, subject: email, email, emailVerified: true, displayName: null },
             clientContext(req),

@@ -10,6 +10,7 @@ export interface NewUser {
     email: string | null;
     emailVerifiedAt: Date | null;
     displayName: string | null;
+    passwordHash?: string | null;
 }
 
 export type UserProfilePatch = Partial<{
@@ -32,6 +33,15 @@ export class UsersRepository extends BaseRepository<UserEntity> {
 
     findActiveByEmail(email: string): Promise<UserEntity | null> {
         return this.repo.findOneBy({ email });
+    }
+
+    async findWithPasswordHashByEmail(email: string): Promise<(UserEntity & { passwordHash: string | null }) | null> {
+        const user = await this.repo.createQueryBuilder('user').addSelect('user.passwordHash').where('user.email = :email', { email }).getOne();
+        return user ? Object.assign(user, { passwordHash: user.passwordHash ?? null }) : null;
+    }
+
+    async setPasswordHash(userId: string, passwordHash: string | null): Promise<void> {
+        await this.repo.update({ id: userId }, { passwordHash });
     }
 
     create(user: NewUser): Promise<UserEntity> {
