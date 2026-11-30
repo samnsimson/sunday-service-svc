@@ -4,6 +4,7 @@ import { createObserveModule } from '@nestjs/observe';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { AllExceptionsFilter, CoreModule, createValidationPipe, observeOptionsFactory } from '@app/core';
 import { DatabaseModule } from '@app/database';
+import { QueueModule } from '@app/queue';
 import { ThrottlingModule } from './common/throttling/throttling.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard.js';
@@ -17,6 +18,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         CoreModule,
         ObserveModule.forRootAsync(observeOptionsFactory('sunday-service-svc')),
         DatabaseModule,
+        QueueModule.forRoot(),
         ThrottlingModule,
         HealthModule,
         AuthModule,

@@ -3,7 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { AppConfigService, authConfig } from '@app/core';
-import { MailModule } from '@app/mail';
+import { MailQueueModule } from '@app/queue';
 import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './controllers/auth.controller.js';
 import { AuthService } from './services/auth.service.js';
@@ -34,7 +34,7 @@ import { JWKS_PROVIDERS } from './verifiers/jwks.providers.js';
                 };
             },
         }),
-        MailModule,
+        MailQueueModule,
         UsersModule,
     ],
     controllers: [AuthController],

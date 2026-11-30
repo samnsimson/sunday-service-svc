@@ -27,7 +27,7 @@ function createTransport({ transport, providerApiKey }: AppConfig['mailConfig'])
             inject: [AppConfigService],
             useFactory: (config: AppConfigService) => {
                 const mail = config.get('mailConfig');
-                return { from: mail.from, transport: createTransport(mail), retry: 2 };
+                return { from: mail.from, transport: createTransport(mail) };
             },
         }),
     ],

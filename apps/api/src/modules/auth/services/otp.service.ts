@@ -3,7 +3,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ErrorCode } from '@app/contracts';
 import { AppConfigService, AppException, maskEmail } from '@app/core';
 import { EmailOtpsRepository, type TransactionalAdapterTypeOrm, TransactionHost } from '@app/database';
-import { OtpMailer } from '@app/mail';
+import { MailQueue } from '@app/queue';
 
 export const OTP_MAX_ATTEMPTS = 5;
 
@@ -18,7 +18,7 @@ export class OtpService {
 
     constructor(
         private readonly otps: EmailOtpsRepository,
-        private readonly mailer: OtpMailer,
+        private readonly mailQueue: MailQueue,
         private readonly config: AppConfigService,
         private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     ) {}
@@ -31,17 +31,17 @@ export class OtpService {
     async start(email: string, requestedIp: string | null): Promise<void> {
         const code = generateOtpCode();
         const ttlMinutes = this.config.get('authConfig.otpTtlMinutes');
+        const expiresAt = new Date(Date.now() + ttlMinutes * 60_000);
 
         await this.txHost.withTransaction(async () => {
             await this.otps.supersedeUnconsumed(email);
-            await this.otps.create({ email, codeHash: this.hash(email, code), expiresAt: new Date(Date.now() + ttlMinutes * 60_000), requestedIp });
+            await this.otps.create({ email, codeHash: this.hash(email, code), expiresAt, requestedIp });
         });
 
         try {
-            await this.mailer.send(email, code);
+            await this.mailQueue.sendOtp({ email, code, expiresAt: expiresAt.toISOString() });
         } catch (err) {
-            // SPEC-GAP: sent inline; move to a queue if provider latency becomes a problem.
-            this.logger.error(`Sign-in code email to ${maskEmail(email)} failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+            this.logger.error(`Queueing sign-in code email to ${maskEmail(email)} failed: ${err instanceof Error ? err.message : 'unknown error'}`);
         }
     }
 
