@@ -18,6 +18,67 @@
     "skipLibCheck": true,
     "strict": true,
     "strictPropertyInitialization": false,
-    "types": ["vitest/globals", "node"]
-  }
+    "types": [
+      "vitest/globals",
+      "node"
+    ],
+    "paths": {
+      "@app/core": [
+        "./libs/core/src/index.ts"
+      ],
+      "@app/core/*": [
+        "./libs/core/src/*"
+      ],
+      "@app/database": [
+        "./libs/database/src/index.ts"
+      ],
+      "@app/database/*": [
+        "./libs/database/src/*"
+      ],
+      "@app/contracts": [
+        "./libs/contracts/src/index.ts"
+      ],
+      "@app/contracts/*": [
+        "./libs/contracts/src/*"
+      ],
+      "@app/bible": [
+        "./libs/bible/src/index.ts"
+      ],
+      "@app/bible/*": [
+        "./libs/bible/src/*"
+      ],
+      "@app/ai": [
+        "./libs/ai/src/index.ts"
+      ],
+      "@app/ai/*": [
+        "./libs/ai/src/*"
+      ],
+      "@app/storage": [
+        "./libs/storage/src/index.ts"
+      ],
+      "@app/storage/*": [
+        "./libs/storage/src/*"
+      ],
+      "@app/queue": [
+        "./libs/queue/src/index.ts"
+      ],
+      "@app/queue/*": [
+        "./libs/queue/src/*"
+      ],
+      "@app/mail": [
+        "./libs/mail/src/index.ts"
+      ],
+      "@app/mail/*": [
+        "./libs/mail/src/*"
+      ]
+    }
+  },
+  "include": [
+    "apps/**/*.ts",
+    "libs/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
+  ]
 }
