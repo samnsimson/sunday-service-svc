@@ -18,6 +18,7 @@ import {
     VerifyEmailDto,
 } from '../dto/index.js';
 import { ApiEndpoint } from '../../../common/decorators/api-endpoint.decorator.js';
+import { MessageDto } from '../../../common/dto/message.dto.js';
 import { CurrentUser } from '../decorators/current-user.decorator.js';
 import { AppleAuthGuard } from '../guards/apple-auth.guard.js';
 import { EmailOtpAuthGuard } from '../guards/email-otp-auth.guard.js';
@@ -52,9 +53,10 @@ export class AuthController {
     }
 
     @Post('email/start')
-    @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED })
-    async emailStart(@Body() body: EmailStartDto, @Req() req: Request): Promise<void> {
+    @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED, response: MessageDto })
+    async emailStart(@Body() body: EmailStartDto, @Req() req: Request): Promise<MessageDto> {
         await this.otpService.send(OtpPurpose.SIGN_IN, body.email, clientContext(req).ip);
+        return { message: 'We sent a sign-in code to your email.' };
     }
 
     @Post('email/verify')
@@ -64,9 +66,10 @@ export class AuthController {
     }
 
     @Post('password/sign-up')
-    @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED })
-    async passwordSignUp(@Body() body: PasswordSignUpDto, @Req() req: Request): Promise<void> {
+    @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED, response: MessageDto })
+    async passwordSignUp(@Body() body: PasswordSignUpDto, @Req() req: Request): Promise<MessageDto> {
         await this.passwordService.signUp(body.email, body.password, body.displayName ?? null, clientContext(req).ip);
+        return { message: 'Check your email for a verification code to finish signing up.' };
     }
 
     @Post('password/verify-email')
@@ -76,9 +79,10 @@ export class AuthController {
     }
 
     @Post('password/resend-verification')
-    @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED })
-    async passwordResendVerification(@Body() body: ResendVerificationDto, @Req() req: Request): Promise<void> {
+    @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED, response: MessageDto })
+    async passwordResendVerification(@Body() body: ResendVerificationDto, @Req() req: Request): Promise<MessageDto> {
         await this.passwordService.resendVerification(body.email, clientContext(req).ip);
+        return { message: 'If that email is waiting to be verified, we sent a new verification code to it.' };
     }
 
     @Post('password/sign-in')
@@ -88,9 +92,10 @@ export class AuthController {
     }
 
     @Post('password/forgot')
-    @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED })
-    async passwordForgot(@Body() body: ForgotPasswordDto, @Req() req: Request): Promise<void> {
+    @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED, response: MessageDto })
+    async passwordForgot(@Body() body: ForgotPasswordDto, @Req() req: Request): Promise<MessageDto> {
         await this.passwordService.forgotPassword(body.email, clientContext(req).ip);
+        return { message: 'If an account exists for that email, we sent a password reset code to it.' };
     }
 
     @Post('password/reset')
