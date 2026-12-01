@@ -5,7 +5,7 @@ import { Strategy } from 'passport-custom';
 import { validateOrThrow } from '@app/core';
 import { PasswordSignInDto, type SessionDto } from '../dto/index.js';
 import { PasswordAuthService } from '../services/password-auth.service.js';
-import { clientContext } from '../types/auth.types.js';
+import { clientContext } from '../utils/client-context.util.js';
 
 @Injectable()
 export class PasswordStrategy extends PassportStrategy(Strategy, 'password') {

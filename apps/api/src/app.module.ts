@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
-import { createObserveModule } from '@nestjs/observe';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { AllExceptionsFilter, CoreModule, createValidationPipe, observeOptionsFactory } from '@app/core';
 import { DatabaseModule } from '@app/database';
@@ -10,8 +9,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { UsersModule } from './modules/users/users.module.js';
-
-export const { ObserveModule, ObserveInstrument } = createObserveModule();
+import { ObserveModule } from './observe/observe.module.js';
 
 @Module({
     imports: [

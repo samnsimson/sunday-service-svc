@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { UserStatusCache } from './user-status.cache.js';
-import { UsersController } from './users.controller.js';
-import { UsersService } from './users.service.js';
+import { UsersController } from './controllers/users.controller.js';
+import { UserStatusCache } from './services/user-status.cache.js';
+import { UsersService } from './services/users.service.js';
 
 @Module({
     controllers: [UsersController],

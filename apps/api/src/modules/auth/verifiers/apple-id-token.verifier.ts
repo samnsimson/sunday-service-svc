@@ -4,8 +4,9 @@ import { type JWTPayload, type JWTVerifyGetKey, jwtVerify } from 'jose';
 import { AuthProvider } from '@app/contracts';
 import { AppConfigService, AppException } from '@app/core';
 import type { AppleFullNameDto, AppleSignInDto } from '../dto/index.js';
-import type { VerifiedIdentity } from '../types/auth.types.js';
-import { APPLE_ISSUER, APPLE_JWKS } from './jwks.providers.js';
+import { APPLE_ISSUER } from '../constants/apple-issuer.constant.js';
+import { APPLE_JWKS } from '../constants/apple-jwks.constant.js';
+import type { VerifiedIdentity } from '../types/verified-identity.type.js';
 
 interface AppleClaims extends JWTPayload {
     email?: string;

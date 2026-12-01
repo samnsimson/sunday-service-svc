@@ -5,7 +5,7 @@ import { Strategy } from 'passport-custom';
 import { validateOrThrow } from '@app/core';
 import { GoogleSignInDto, type SessionDto } from '../dto/index.js';
 import { AuthService } from '../services/auth.service.js';
-import { clientContext } from '../types/auth.types.js';
+import { clientContext } from '../utils/client-context.util.js';
 import { GoogleIdTokenVerifier } from '../verifiers/google-id-token.verifier.js';
 
 @Injectable()

@@ -1,7 +1,11 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
 import type { Queue } from 'bullmq';
-import { type CodeMailJob, type CodeMailJobName, MAIL_QUEUE, MailJob, type WelcomeMailJob } from './mail.jobs.js';
+import { MAIL_QUEUE } from './constants/mail-queue.constant.js';
+import { MailJob } from './enums/mail-job.enum.js';
+import type { CodeMailJob } from './jobs/code-mail.job.js';
+import type { WelcomeMailJob } from './jobs/welcome-mail.job.js';
+import type { CodeMailJobName } from './types/code-mail-job-name.type.js';
 
 @Injectable()
 export class MailQueue {

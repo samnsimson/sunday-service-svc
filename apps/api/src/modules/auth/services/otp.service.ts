@@ -1,16 +1,12 @@
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { addMinutes, isPast } from 'date-fns';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ErrorCode, OtpPurpose } from '@app/contracts';
 import { AppConfigService, AppException, maskEmail } from '@app/core';
 import { type EmailOtpEntity, EmailOtpsRepository, type TransactionalAdapterTypeOrm, TransactionHost } from '@app/database';
 import { type CodeMailJob, MailQueue } from '@app/queue';
-
-export const OTP_MAX_ATTEMPTS = 5;
-
-export function generateOtpCode(): string {
-    return randomInt(0, 1_000_000).toString().padStart(6, '0');
-}
+import { OTP_MAX_ATTEMPTS } from '../constants/otp-max-attempts.constant.js';
+import { generateOtpCode } from '../utils/generate-otp-code.util.js';
 
 // SPEC-GAP: status codes for OTP failures aren't specified. Invalid/expired → 401, locked → 429.
 @Injectable()

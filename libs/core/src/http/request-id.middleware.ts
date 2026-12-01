@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { NextFunction, Request, Response } from 'express';
-
-export const REQUEST_ID_HEADER = 'x-request-id';
-
-export type RequestWithId = Request & { id?: string };
+import type { NextFunction, Response } from 'express';
+import { REQUEST_ID_HEADER } from './constants/request-id-header.constant.js';
+import type { RequestWithId } from './types/request-with-id.type.js';
 
 const SAFE_ID = /^[A-Za-z0-9._:-]{8,128}$/;
 

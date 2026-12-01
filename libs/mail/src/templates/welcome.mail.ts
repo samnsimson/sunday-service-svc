@@ -1,10 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { html, type Mailable, type MailContent } from '@nestjs/mail';
-import { layout } from './layout.js';
-
-export interface WelcomeMailData {
-    displayName: string | null;
-}
+import type { WelcomeMailData } from './types/welcome-mail-data.type.js';
+import { layout } from './utils/layout.util.js';
 
 @Injectable()
 export class WelcomeMail implements Mailable<WelcomeMailData> {

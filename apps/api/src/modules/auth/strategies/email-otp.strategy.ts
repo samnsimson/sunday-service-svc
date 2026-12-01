@@ -6,8 +6,8 @@ import { validateOrThrow } from '@app/core';
 import { AuthProvider, OtpPurpose } from '@app/contracts';
 import { EmailVerifyDto, type SessionDto } from '../dto/index.js';
 import { AuthService } from '../services/auth.service.js';
-import { clientContext } from '../types/auth.types.js';
 import { OtpService } from '../services/otp.service.js';
+import { clientContext } from '../utils/client-context.util.js';
 
 @Injectable()
 export class EmailOtpStrategy extends PassportStrategy(Strategy, 'email-otp') {

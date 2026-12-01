@@ -2,17 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { IsNull } from 'typeorm';
-import { RefreshTokenEntity, type RefreshTokenRevokeReason } from '../entities/refresh-token.entity.js';
+import { RefreshTokenEntity } from '../entities/refresh-token.entity.js';
+import type { NewRefreshToken } from '../types/new-refresh-token.type.js';
+import type { RefreshTokenRevokeReason } from '../types/refresh-token-revoke-reason.type.js';
 import { BaseRepository } from './base.repository.js';
-
-export interface NewRefreshToken {
-    userId: string;
-    familyId: string;
-    tokenHash: string;
-    expiresAt: Date;
-    userAgent: string | null;
-    ip: string | null;
-}
 
 @Injectable()
 export class RefreshTokensRepository extends BaseRepository<RefreshTokenEntity> {

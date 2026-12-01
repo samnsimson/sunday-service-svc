@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { Mailable, MailContent } from '@nestjs/mail';
-import { codeBlock, type CodeEmailParts, type CodeMailData, codeText } from './layout.js';
+import type { CodeEmailParts } from './types/code-email-parts.type.js';
+import type { CodeMailData } from './types/code-mail-data.type.js';
+import { codeBlock } from './utils/code-block.util.js';
+import { codeText } from './utils/code-text.util.js';
 
 @Injectable()
 export class VerifyEmailMail implements Mailable<CodeMailData> {

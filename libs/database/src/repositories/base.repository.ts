@@ -1,5 +1,5 @@
 import type { EntityTarget, ObjectLiteral, Repository } from 'typeorm';
-import type { TypeOrmTransactionHost } from '../transactions.js';
+import type { TypeOrmTransactionHost } from '../types/typeorm-transaction-host.type.js';
 
 export abstract class BaseRepository<E extends ObjectLiteral> {
     protected constructor(

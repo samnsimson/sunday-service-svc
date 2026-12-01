@@ -4,9 +4,9 @@ import { ClsPluginTransactional } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { ClsModule } from 'nestjs-cls';
 import { AppConfigService } from '@app/core';
-import { buildDataSourceOptions } from './data-source.options.js';
-import { ENTITIES } from './entities/index.js';
-import { REPOSITORIES } from './repositories/index.js';
+import { buildDataSourceOptions } from './data-source/build-data-source-options.util.js';
+import { ENTITIES } from './constants/entities.constant.js';
+import { REPOSITORIES } from './constants/repositories.constant.js';
 
 @Global()
 @Module({

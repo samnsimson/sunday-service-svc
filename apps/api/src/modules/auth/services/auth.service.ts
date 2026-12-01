@@ -2,10 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { maskEmail } from '@app/core';
 import { AuthIdentitiesRepository, type TransactionalAdapterTypeOrm, TransactionHost, type UserEntity, UsersRepository } from '@app/database';
 import { MailQueue } from '@app/queue';
-import { toUser } from '../../users/user.mapper.js';
-import type { SessionDto } from '../dto/session.dto.js';
-import type { ClientContext, VerifiedIdentity } from '../types/auth.types.js';
-import { type IssuedTokens, TokenService } from './token.service.js';
+import { toUser } from '../../users/mappers/user.mapper.js';
+import { SessionDto } from '../dto/session.dto.js';
+import type { ClientContext } from '../types/client-context.type.js';
+import type { IssuedTokens } from '../types/issued-tokens.type.js';
+import type { VerifiedIdentity } from '../types/verified-identity.type.js';
+import { TokenService } from './token.service.js';
 
 @Injectable()
 export class AuthService {

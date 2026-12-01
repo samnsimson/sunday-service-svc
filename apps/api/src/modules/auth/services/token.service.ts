@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { addDays, addSeconds, isPast } from 'date-fns';
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -12,24 +12,12 @@ import {
     type UserEntity,
     UsersRepository,
 } from '@app/database';
-import type { ClientContext } from '../types/auth.types.js';
-
-export interface IssuedAccessToken {
-    token: string;
-    expiresAt: Date;
-}
-
-export interface IssuedTokens {
-    accessToken: string;
-    accessTokenExpiresAt: Date;
-    refreshToken: string;
-}
+import type { ClientContext } from '../types/client-context.type.js';
+import type { IssuedAccessToken } from '../types/issued-access-token.type.js';
+import type { IssuedTokens } from '../types/issued-tokens.type.js';
+import { hashRefreshToken } from '../utils/hash-refresh-token.util.js';
 
 type RotationOutcome = { kind: 'rotated'; user: UserEntity; refreshToken: string } | { kind: 'reused' } | { kind: 'invalid' };
-
-export function hashRefreshToken(token: string): string {
-    return createHash('sha256').update(token).digest('hex');
-}
 
 @Injectable()
 export class TokenService {

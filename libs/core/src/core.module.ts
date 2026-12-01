@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ClsModule } from 'nestjs-cls';
-import { AppConfigService, CONFIGS } from './config/index.js';
-import type { RequestWithId } from './http/request-id.middleware.js';
+import { AppConfigService } from './config/app-config.service.js';
+import { CONFIGS } from './config/constants/configs.constant.js';
+import type { RequestWithId } from './http/types/request-with-id.type.js';
 import { RedisModule } from './redis/redis.module.js';
 
 @Global()

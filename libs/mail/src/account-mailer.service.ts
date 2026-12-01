@@ -1,7 +1,7 @@
 import { Injectable, Logger, type Type } from '@nestjs/common';
 import { type Mailable, Mailer } from '@nestjs/mail';
 import { AppConfigService, maskEmail } from '@app/core';
-import type { CodeMailData } from './templates/layout.js';
+import type { CodeMailData } from './templates/types/code-mail-data.type.js';
 import { PasswordResetMail, SignInCodeMail, VerifyEmailMail, WelcomeMail } from './templates/index.js';
 
 @Injectable()

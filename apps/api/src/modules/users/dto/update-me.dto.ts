@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsIn, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { Translation } from '@app/contracts';
-import { Trim } from '../../../common/validation/transforms.js';
+import { Trim } from '../../../common/decorators/trim.decorator.js';
 
 const isSent = (_: object, value: unknown) => value !== undefined;
 

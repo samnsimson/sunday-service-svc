@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { ObserveInstrument, WorkerModule } from './worker.module.js';
+import { ObserveInstrument } from './observe/observe.module.js';
+import { WorkerModule } from './worker.module.js';
 
 async function bootstrap() {
     const app = await NestFactory.createApplicationContext(WorkerModule, { instrument: ObserveInstrument, bufferLogs: true });

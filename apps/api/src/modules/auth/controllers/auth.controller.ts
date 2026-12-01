@@ -1,11 +1,8 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common';
-import { ApiAcceptedResponse, ApiBearerAuth, ApiBody, ApiDefaultResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, HttpStatus, Post, Req } from '@nestjs/common';
+import { ApiDefaultResponse, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { OtpPurpose } from '@app/contracts';
 import { ErrorResponseDto } from '@app/core';
-import { CurrentUser } from '../decorators/current-user.decorator.js';
-import { OtpStartThrottle, PasswordSignInThrottle } from '../decorators/otp-start-throttle.decorator.js';
-import { Public } from '../decorators/public.decorator.js';
 import {
     AppleSignInDto,
     EmailStartDto,
@@ -20,11 +17,17 @@ import {
     SessionDto,
     VerifyEmailDto,
 } from '../dto/index.js';
-import { AppleAuthGuard, EmailOtpAuthGuard, GoogleAuthGuard, PasswordAuthGuard } from '../guards/sign-in.guards.js';
+import { ApiEndpoint } from '../../../common/decorators/api-endpoint.decorator.js';
+import { CurrentUser } from '../decorators/current-user.decorator.js';
+import { AppleAuthGuard } from '../guards/apple-auth.guard.js';
+import { EmailOtpAuthGuard } from '../guards/email-otp-auth.guard.js';
+import { GoogleAuthGuard } from '../guards/google-auth.guard.js';
+import { PasswordAuthGuard } from '../guards/password-auth.guard.js';
 import { AuthService } from '../services/auth.service.js';
 import { OtpService } from '../services/otp.service.js';
 import { PasswordAuthService } from '../services/password-auth.service.js';
-import { type AuthUser, clientContext } from '../types/auth.types.js';
+import type { AuthUser } from '../types/auth-user.type.js';
+import { clientContext } from '../utils/client-context.util.js';
 
 @ApiTags('auth')
 @ApiDefaultResponse({ description: 'Error', type: ErrorResponseDto })
@@ -36,119 +39,80 @@ export class AuthController {
         private readonly passwordService: PasswordAuthService,
     ) {}
 
-    @Public()
-    @UseGuards(AppleAuthGuard)
     @Post('apple')
-    @HttpCode(HttpStatus.OK)
-    @ApiBody({ type: AppleSignInDto })
-    @ApiOkResponse({ type: SessionDto })
+    @ApiEndpoint({ public: true, guards: [AppleAuthGuard], body: AppleSignInDto, response: SessionDto })
     apple(@CurrentUser() session: SessionDto): SessionDto {
         return session;
     }
 
-    @Public()
-    @UseGuards(GoogleAuthGuard)
     @Post('google')
-    @HttpCode(HttpStatus.OK)
-    @ApiBody({ type: GoogleSignInDto })
-    @ApiOkResponse({ type: SessionDto })
+    @ApiEndpoint({ public: true, guards: [GoogleAuthGuard], body: GoogleSignInDto, response: SessionDto })
     google(@CurrentUser() session: SessionDto): SessionDto {
         return session;
     }
 
-    @Public()
-    @OtpStartThrottle()
     @Post('email/start')
-    @HttpCode(HttpStatus.ACCEPTED)
-    @ApiAcceptedResponse({ description: 'A code was sent if the address can receive mail' })
+    @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED })
     async emailStart(@Body() body: EmailStartDto, @Req() req: Request): Promise<void> {
         await this.otpService.send(OtpPurpose.SIGN_IN, body.email, clientContext(req).ip);
     }
 
-    @Public()
-    @UseGuards(EmailOtpAuthGuard)
     @Post('email/verify')
-    @HttpCode(HttpStatus.OK)
-    @ApiBody({ type: EmailVerifyDto })
-    @ApiOkResponse({ type: SessionDto })
+    @ApiEndpoint({ public: true, guards: [EmailOtpAuthGuard], body: EmailVerifyDto, response: SessionDto })
     emailVerify(@CurrentUser() session: SessionDto): SessionDto {
         return session;
     }
 
-    @Public()
-    @OtpStartThrottle()
     @Post('password/sign-up')
-    @HttpCode(HttpStatus.ACCEPTED)
-    @ApiAcceptedResponse({ description: 'A verification code was sent if the address can be registered' })
+    @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED })
     async passwordSignUp(@Body() body: PasswordSignUpDto, @Req() req: Request): Promise<void> {
         await this.passwordService.signUp(body.email, body.password, body.displayName ?? null, clientContext(req).ip);
     }
 
-    @Public()
     @Post('password/verify-email')
-    @HttpCode(HttpStatus.OK)
-    @ApiOkResponse({ type: SessionDto })
+    @ApiEndpoint({ public: true, response: SessionDto })
     passwordVerifyEmail(@Body() body: VerifyEmailDto, @Req() req: Request): Promise<SessionDto> {
         return this.passwordService.verifyEmail(body.email, body.code, body.password, clientContext(req));
     }
 
-    @Public()
-    @OtpStartThrottle()
     @Post('password/resend-verification')
-    @HttpCode(HttpStatus.ACCEPTED)
-    @ApiAcceptedResponse({ description: 'A new code was sent if the account is waiting for verification' })
+    @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED })
     async passwordResendVerification(@Body() body: ResendVerificationDto, @Req() req: Request): Promise<void> {
         await this.passwordService.resendVerification(body.email, clientContext(req).ip);
     }
 
-    @Public()
-    @PasswordSignInThrottle()
-    @UseGuards(PasswordAuthGuard)
     @Post('password/sign-in')
-    @HttpCode(HttpStatus.OK)
-    @ApiBody({ type: PasswordSignInDto })
-    @ApiOkResponse({ type: SessionDto })
+    @ApiEndpoint({ public: true, throttle: 'passwordSignIn', guards: [PasswordAuthGuard], body: PasswordSignInDto, response: SessionDto })
     passwordSignIn(@CurrentUser() session: SessionDto): SessionDto {
         return session;
     }
 
-    @Public()
-    @OtpStartThrottle()
     @Post('password/forgot')
-    @HttpCode(HttpStatus.ACCEPTED)
-    @ApiAcceptedResponse({ description: 'A reset code was sent if the address has an account' })
+    @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED })
     async passwordForgot(@Body() body: ForgotPasswordDto, @Req() req: Request): Promise<void> {
         await this.passwordService.forgotPassword(body.email, clientContext(req).ip);
     }
 
-    @Public()
     @Post('password/reset')
-    @HttpCode(HttpStatus.NO_CONTENT)
-    @ApiNoContentResponse({ description: 'Password changed; every existing session is signed out' })
+    @ApiEndpoint({ public: true, status: HttpStatus.NO_CONTENT })
     passwordReset(@Body() body: ResetPasswordDto): Promise<void> {
         return this.passwordService.resetPassword(body.email, body.code, body.password);
     }
 
-    @Public()
     @Post('refresh')
-    @HttpCode(HttpStatus.OK)
-    @ApiOkResponse({ type: SessionDto })
+    @ApiEndpoint({ public: true, response: SessionDto })
     refresh(@Body() body: RefreshTokenDto, @Req() req: Request): Promise<SessionDto> {
         return this.authService.refresh(body.refreshToken, clientContext(req));
     }
 
-    @ApiBearerAuth()
     @Post('logout')
-    @HttpCode(HttpStatus.NO_CONTENT)
-    @ApiNoContentResponse()
+    @ApiEndpoint({ status: HttpStatus.NO_CONTENT })
     logout(@CurrentUser() user: AuthUser, @Body() body: RefreshTokenDto): Promise<void> {
         return this.authService.logout(user.id, body.refreshToken);
     }
 
-    @ApiBearerAuth()
     @Post('logout-all')
-    @HttpCode(HttpStatus.NO_CONTENT)
-    @ApiNoContentResponse()
+    @ApiEndpoint({ status: HttpStatus.NO_CONTENT })
     logoutAll(@CurrentUser() user: AuthUser): Promise<void> {
         return this.authService.logoutAll(user.id);
     }

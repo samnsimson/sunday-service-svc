@@ -2,24 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { IsNull } from 'typeorm';
-import type { Translation } from '@app/contracts';
 import { UserEntity } from '../entities/user.entity.js';
+import type { NewUser } from '../types/new-user.type.js';
+import type { UserProfilePatch } from '../types/user-profile-patch.type.js';
 import { BaseRepository } from './base.repository.js';
-
-export interface NewUser {
-    email: string | null;
-    emailVerifiedAt: Date | null;
-    displayName: string | null;
-    passwordHash?: string | null;
-}
-
-export type UserProfilePatch = Partial<{
-    displayName: string | null;
-    church: string | null;
-    defaultPreacher: string | null;
-    translation: Translation;
-    deleteAudioAfterReady: boolean;
-}>;
 
 @Injectable()
 export class UsersRepository extends BaseRepository<UserEntity> {

@@ -1,4 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, type Relation } from 'typeorm';
+import type { RefreshTokenRevokeReason } from '../types/refresh-token-revoke-reason.type.js';
 import { BaseEntity } from './base.entity.js';
 import { UserEntity } from './user.entity.js';
 
@@ -41,5 +42,3 @@ export class RefreshTokenEntity extends BaseEntity {
     @Column({ type: 'timestamptz', nullable: true })
     lastUsedAt: Date | null;
 }
-
-export type RefreshTokenRevokeReason = 'rotated' | 'reuse_detected' | 'logout' | 'logout_all' | 'account_deleted' | 'password_reset';

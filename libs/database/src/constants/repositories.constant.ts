@@ -1,0 +1,6 @@
+import { AuthIdentitiesRepository } from '../repositories/auth-identities.repository.js';
+import { EmailOtpsRepository } from '../repositories/email-otps.repository.js';
+import { RefreshTokensRepository } from '../repositories/refresh-tokens.repository.js';
+import { UsersRepository } from '../repositories/users.repository.js';
+
+export const REPOSITORIES = [UsersRepository, AuthIdentitiesRepository, EmailOtpsRepository, RefreshTokensRepository];

@@ -4,7 +4,8 @@ import { minutesToMilliseconds } from 'date-fns';
 import { ThrottlerModule, type ThrottlerOptions } from '@nestjs/throttler';
 import type { Redis } from 'ioredis';
 import { REDIS_CLIENT } from '@app/core';
-import { OTP_START_THROTTLE, PASSWORD_SIGN_IN_THROTTLE } from '../../modules/auth/decorators/otp-start-throttle.decorator.js';
+import { OTP_START_THROTTLE } from '../../modules/auth/constants/otp-start-throttle.constant.js';
+import { PASSWORD_SIGN_IN_THROTTLE } from '../../modules/auth/constants/password-sign-in-throttle.constant.js';
 import { RedisThrottlerStorage } from './redis-throttler.storage.js';
 
 type TrackedRequest = { ip?: string; user?: { id?: string }; body?: { email?: unknown } };

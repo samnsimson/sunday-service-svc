@@ -2,8 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { AppConfigService, AppException } from '@app/core';
-import { UserStatusCache } from '../../users/user-status.cache.js';
-import type { AccessTokenClaims, AuthUser } from '../types/auth.types.js';
+import { UserStatusCache } from '../../users/services/user-status.cache.js';
+import type { AccessTokenClaims } from '../types/access-token-claims.type.js';
+import type { AuthUser } from '../types/auth-user.type.js';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
