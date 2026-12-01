@@ -10,5 +10,6 @@ export * from './namespaces/http.config.js';
 export * from './namespaces/mail.config.js';
 export * from './namespaces/observe.config.js';
 export * from './namespaces/redis.config.js';
+export * from './namespaces/storage.config.js';
 export * from './types/app-config.type.js';
 export * from './utils/duration-to-seconds.util.js';

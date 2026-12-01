@@ -6,6 +6,7 @@ import type { httpConfig } from '../namespaces/http.config.js';
 import type { mailConfig } from '../namespaces/mail.config.js';
 import type { observeConfig } from '../namespaces/observe.config.js';
 import type { redisConfig } from '../namespaces/redis.config.js';
+import type { storageConfig } from '../namespaces/storage.config.js';
 
 export interface AppConfig {
     appConfig: ConfigType<typeof appConfig>;
@@ -15,4 +16,5 @@ export interface AppConfig {
     observeConfig: ConfigType<typeof observeConfig>;
     authConfig: ConfigType<typeof authConfig>;
     mailConfig: ConfigType<typeof mailConfig>;
+    storageConfig: ConfigType<typeof storageConfig>;
 }
