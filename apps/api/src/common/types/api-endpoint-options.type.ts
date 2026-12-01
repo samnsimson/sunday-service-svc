@@ -8,5 +8,6 @@ export interface ApiEndpointOptions {
     throttle?: keyof typeof THROTTLES;
     body?: Type;
     response?: Type;
+    isArray?: boolean;
     description?: string;
 }

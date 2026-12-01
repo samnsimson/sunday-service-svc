@@ -8,7 +8,9 @@ import { ThrottlingModule } from './common/throttling/throttling.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { SermonsModule } from './modules/sermons/sermons.module.js';
 import { UsersModule } from './modules/users/users.module.js';
+import { VersesModule } from './modules/verses/verses.module.js';
 import { ObserveModule } from './observe/observe.module.js';
 
 @Module({
@@ -21,6 +23,8 @@ import { ObserveModule } from './observe/observe.module.js';
         HealthModule,
         AuthModule,
         UsersModule,
+        SermonsModule,
+        VersesModule,
     ],
     providers: [
         { provide: APP_PIPE, useFactory: createValidationPipe },

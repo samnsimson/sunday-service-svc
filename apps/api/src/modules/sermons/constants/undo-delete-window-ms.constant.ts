@@ -1,0 +1,1 @@
+export const UNDO_DELETE_WINDOW_MS = 10_000;

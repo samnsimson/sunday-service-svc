@@ -8,7 +8,7 @@ export function ApiEndpoint(options: ApiEndpointOptions = {}): MethodDecorator {
     const status = options.status ?? HttpStatus.OK;
     const decorators: (MethodDecorator | ClassDecorator)[] = [
         HttpCode(status),
-        ApiResponse({ status, type: options.response, description: options.description }),
+        ApiResponse({ status, type: options.response, isArray: options.isArray, description: options.description }),
         options.public ? Public() : ApiBearerAuth(),
     ];
     if (options.throttle) decorators.push(THROTTLES[options.throttle]());
