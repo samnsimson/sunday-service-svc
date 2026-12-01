@@ -23,6 +23,7 @@
     "migration:run": "bun --env-file=.env ./node_modules/typeorm/cli.js migration:run -d libs/database/src/data-source/data-source.ts",
     "migration:revert": "bun --env-file=.env ./node_modules/typeorm/cli.js migration:revert -d libs/database/src/data-source/data-source.ts",
     "migration:show": "bun --env-file=.env ./node_modules/typeorm/cli.js migration:show -d libs/database/src/data-source/data-source.ts",
+    "seed": "bun --env-file=.env libs/database/src/seeds/seed.ts",
     "lint": "oxlint --type-aware apps/ libs/",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
