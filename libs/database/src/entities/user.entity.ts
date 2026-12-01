@@ -6,7 +6,7 @@ import { BaseEntity } from './base.entity.js';
 @Index('users_email_unique', ['email'], { unique: true, where: '"deleted_at" IS NULL' })
 @Check('users_translation_check', `"translation" IN ('KJV', 'WEB')`)
 export class UserEntity extends BaseEntity {
-    @Column({ type: 'citext', unique: true, nullable: true })
+    @Column({ type: 'citext', nullable: true })
     email: string | null;
 
     @Column({ type: 'timestamptz', nullable: true })
