@@ -9,6 +9,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { SermonsModule } from './modules/sermons/sermons.module.js';
+import { UploadsModule } from './modules/uploads/uploads.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { VersesModule } from './modules/verses/verses.module.js';
 import { ObserveModule } from './observe/observe.module.js';
@@ -25,6 +26,7 @@ import { ObserveModule } from './observe/observe.module.js';
         UsersModule,
         SermonsModule,
         VersesModule,
+        UploadsModule,
     ],
     providers: [
         { provide: APP_PIPE, useFactory: createValidationPipe },

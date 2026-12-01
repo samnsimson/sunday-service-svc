@@ -6,15 +6,18 @@ import type { Redis } from 'ioredis';
 import { REDIS_CLIENT } from '@app/core';
 import { OTP_START_THROTTLE } from '../../modules/auth/constants/otp-start-throttle.constant.js';
 import { PASSWORD_SIGN_IN_THROTTLE } from '../../modules/auth/constants/password-sign-in-throttle.constant.js';
+import { CHUNK_PRESIGN_THROTTLE } from '../../modules/uploads/constants/chunk-presign-throttle.constant.js';
 import { RedisThrottlerStorage } from './redis-throttler.storage.js';
 
-type TrackedRequest = { ip?: string; user?: { id?: string }; body?: { email?: unknown } };
+type TrackedRequest = { ip?: string; user?: { id?: string }; body?: { email?: unknown }; params?: { id?: string } };
 
 const notOtpStart = (ctx: ExecutionContext) => !Reflect.getMetadata(OTP_START_THROTTLE, ctx.getHandler());
 const notPasswordSignIn = (ctx: ExecutionContext) => !Reflect.getMetadata(PASSWORD_SIGN_IN_THROTTLE, ctx.getHandler());
+const notChunkPresign = (ctx: ExecutionContext) => !Reflect.getMetadata(CHUNK_PRESIGN_THROTTLE, ctx.getHandler());
 const emailTracker = (req: TrackedRequest) =>
     typeof req.body?.email === 'string' ? `email:${req.body.email.trim().toLowerCase()}` : `ip:${req.ip ?? 'unknown'}`;
 const ipTracker = (req: TrackedRequest) => `ip:${req.ip ?? 'unknown'}`;
+const sermonTracker = (req: TrackedRequest) => `sermon:${req.params?.id ?? 'unknown'}`;
 const defaultTracker = (req: TrackedRequest) => (req.user?.id ? `user:${req.user.id}` : ipTracker(req));
 
 // SPEC-GAP: password sign-in limits aren't specified. 10 per 15 min per email, 30 per hour per IP.
@@ -24,9 +27,9 @@ const THROTTLERS: ThrottlerOptions[] = [
     { name: 'otpIp', ttl: minutesToMilliseconds(60), limit: 10, skipIf: notOtpStart, getTracker: ipTracker },
     { name: 'passwordEmail', ttl: minutesToMilliseconds(15), limit: 10, skipIf: notPasswordSignIn, getTracker: emailTracker },
     { name: 'passwordIp', ttl: minutesToMilliseconds(60), limit: 30, skipIf: notPasswordSignIn, getTracker: ipTracker },
+    { name: 'chunkPresign', ttl: minutesToMilliseconds(1), limit: 60, skipIf: notChunkPresign, getTracker: sermonTracker },
 ];
 
-// SPEC-GAP: the 60/min/sermon presign limit arrives with the uploads module (B3).
 @Module({
     imports: [
         ThrottlerModule.forRootAsync({

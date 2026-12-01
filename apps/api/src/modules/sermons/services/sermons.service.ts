@@ -1,9 +1,14 @@
-import { Injectable } from '@nestjs/common';
-import { PAGE_LIMIT_DEFAULT } from '@app/contracts';
+import { Injectable, Logger } from '@nestjs/common';
+import { PAGE_LIMIT_DEFAULT, SermonStatus } from '@app/contracts';
 import { AppException } from '@app/core';
-import { SermonsRepository, type SermonDetailsPatch, type TransactionalAdapterTypeOrm, TransactionHost } from '@app/database';
+import { SermonsRepository, type SermonDetailsPatch, type TransactionalAdapterTypeOrm, TransactionHost, UsersRepository } from '@app/database';
+import { sermonPrefix, StorageService } from '@app/storage';
 import type { LibraryPageDto } from '../dto/library/library-page.dto.js';
 import type { LibraryQueryDto } from '../dto/library/library-query.dto.js';
+import type { AudioUrlDto } from '../dto/sermon/audio-url.dto.js';
+import type { CreateSermonDto } from '../dto/sermon/create-sermon.dto.js';
+import type { SermonRefDto } from '../dto/sermon/sermon-ref.dto.js';
+import type { SermonStatusDto } from '../dto/sermon/sermon-status.dto.js';
 import type { SermonDto } from '../dto/sermon/sermon.dto.js';
 import type { SummaryDto } from '../dto/sermon/summary.dto.js';
 import type { TranscriptDto } from '../dto/sermon/transcript.dto.js';
@@ -19,11 +24,48 @@ const SEARCHABLE_DETAILS: (keyof SermonDetailsPatch)[] = ['title', 'preacher', '
 
 @Injectable()
 export class SermonsService {
+    private readonly logger = new Logger(SermonsService.name);
+
     constructor(
         private readonly sermonRepo: SermonsRepository,
+        private readonly userRepo: UsersRepository,
+        private readonly storageService: StorageService,
         private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
         private readonly sermonMapper: SermonMapper,
     ) {}
+
+    // SPEC-GAP: new sermons start with the user's church and default preacher from their profile.
+    async create(userId: string, dto: CreateSermonDto): Promise<SermonRefDto> {
+        const user = await this.userRepo.findActiveById(userId);
+        const sermon = await this.sermonRepo.createForRecording(userId, {
+            clientId: dto.clientId,
+            recordedAt: new Date(dto.recordedAt),
+            preacher: user?.defaultPreacher ?? null,
+            church: user?.church ?? null,
+        });
+        if (!sermon || sermon.deletedAt) throw AppException.conflict('This recording was already deleted');
+        return { id: sermon.id, status: sermon.status };
+    }
+
+    async status(userId: string, sermonId: string): Promise<SermonStatusDto> {
+        const sermon = await this.sermonRepo.findOwnedById(userId, sermonId);
+        if (!sermon) throw sermonNotFound();
+        const ready = sermon.status === SermonStatus.READY;
+        return {
+            status: sermon.status,
+            failedStep: sermon.failedStep,
+            errorCode: sermon.errorCode,
+            versesFound: ready ? await this.sermonRepo.countVerses(userId, sermonId) : null,
+        };
+    }
+
+    async audioUrl(userId: string, sermonId: string, startMs: number | undefined): Promise<AudioUrlDto> {
+        const sermon = await this.sermonRepo.findOwnedById(userId, sermonId);
+        if (!sermon) throw sermonNotFound();
+        if (!sermon.audioKey) throw AppException.notFound('No audio yet');
+        const { url, expiresAt } = await this.storageService.presignGet(sermon.audioKey);
+        return { url, expiresAt: expiresAt.toISOString(), startMs: startMs ?? null };
+    }
 
     async list(userId: string, query: LibraryQueryDto): Promise<LibraryPageDto> {
         const limit = query.limit ?? PAGE_LIMIT_DEFAULT;
@@ -74,9 +116,12 @@ export class SermonsService {
         return this.get(userId, sermonId);
     }
 
-    // SPEC-GAP: deleting the sermon's audio from storage arrives with the storage lib in B3.
+    // SPEC-GAP: the audio is deleted right away (best-effort) instead of by a scheduled cleanup.
     async remove(userId: string, sermonId: string): Promise<void> {
         if (!(await this.sermonRepo.softDelete(userId, sermonId))) throw sermonNotFound();
+        await this.storageService.deletePrefix(sermonPrefix(userId, sermonId)).catch((error: unknown) => {
+            this.logger.warn(`Could not delete the audio of sermon ${sermonId}: ${error instanceof Error ? error.message : String(error)}`);
+        });
     }
 
     updateSummary(userId: string, sermonId: string, summary: string): Promise<SummaryDto> {
