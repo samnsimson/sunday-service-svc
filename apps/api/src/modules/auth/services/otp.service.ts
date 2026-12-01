@@ -23,14 +23,14 @@ export class OtpService {
     };
 
     constructor(
-        private readonly otps: EmailOtpsRepository,
+        private readonly emailOtpRepo: EmailOtpsRepository,
         private readonly mailQueue: MailQueue,
-        private readonly config: AppConfigService,
+        private readonly configService: AppConfigService,
         private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     ) {}
 
     hash(email: string, code: string): string {
-        const secret = this.config.get('authConfig.otpHmacSecret');
+        const secret = this.configService.get('authConfig.otpHmacSecret');
         return createHmac('sha256', secret).update(`${email.toLowerCase()}:${code}`).digest('hex');
     }
 
@@ -41,22 +41,22 @@ export class OtpService {
     }
 
     async verify(purpose: OtpPurpose, email: string, code: string): Promise<void> {
-        const otp = await this.otps.findLatestUnconsumed(email, purpose);
+        const otp = await this.emailOtpRepo.findLatestUnconsumed(email, purpose);
         if (!otp) throw this.invalid();
         this.assertUsable(otp);
-        const attempts = await this.otps.registerAttempt(otp.id, OTP_MAX_ATTEMPTS);
+        const attempts = await this.emailOtpRepo.registerAttempt(otp.id, OTP_MAX_ATTEMPTS);
         if (attempts === null) throw this.locked();
         if (!this.matches(otp.codeHash, email, code)) {
             throw attempts >= OTP_MAX_ATTEMPTS ? this.locked() : this.invalid();
         }
-        if (!(await this.otps.consume(otp.id))) throw this.invalid();
+        if (!(await this.emailOtpRepo.consume(otp.id))) throw this.invalid();
     }
 
     private async store(purpose: OtpPurpose, email: string, code: string, requestedIp: string | null): Promise<Date> {
-        const expiresAt = addMinutes(new Date(), this.config.get('authConfig.otpTtlMinutes'));
+        const expiresAt = addMinutes(new Date(), this.configService.get('authConfig.otpTtlMinutes'));
         await this.txHost.withTransaction(async () => {
-            await this.otps.supersedeUnconsumed(email, purpose);
-            await this.otps.create({ email, purpose, codeHash: this.hash(email, code), expiresAt, requestedIp });
+            await this.emailOtpRepo.supersedeUnconsumed(email, purpose);
+            await this.emailOtpRepo.create({ email, purpose, codeHash: this.hash(email, code), expiresAt, requestedIp });
         });
         return expiresAt;
     }

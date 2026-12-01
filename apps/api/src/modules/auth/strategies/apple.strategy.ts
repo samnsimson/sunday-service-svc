@@ -12,13 +12,13 @@ import { AppleIdTokenVerifier } from '../verifiers/apple-id-token.verifier.js';
 export class AppleStrategy extends PassportStrategy(Strategy, 'apple') {
     constructor(
         private readonly verifier: AppleIdTokenVerifier,
-        private readonly auth: AuthService,
+        private readonly authService: AuthService,
     ) {
         super();
     }
 
     async validate(req: Request): Promise<SessionDto> {
         const identity = await this.verifier.verify(validateOrThrow(AppleSignInDto, req.body));
-        return this.auth.signInWithIdentity(identity, clientContext(req));
+        return this.authService.signInWithIdentity(identity, clientContext(req));
     }
 }

@@ -10,7 +10,7 @@ export class AccountMailer {
 
     constructor(
         private readonly mailer: Mailer,
-        private readonly config: AppConfigService,
+        private readonly configService: AppConfigService,
     ) {}
 
     sendSignInCode(email: string, code: string): Promise<void> {
@@ -30,9 +30,9 @@ export class AccountMailer {
     }
 
     private async sendCode(mail: Type<Mailable<CodeMailData>>, label: string, email: string, code: string): Promise<void> {
-        const ttlMinutes = this.config.get('authConfig.otpTtlMinutes');
+        const ttlMinutes = this.configService.get('authConfig.otpTtlMinutes');
         await this.mailer.send(mail, { to: email, data: { code, ttlMinutes } });
-        if (this.config.get('appConfig.isDevelopment')) {
+        if (this.configService.get('appConfig.isDevelopment')) {
             this.logger.log(`[dev] ${label} code for ${maskEmail(email)}: ${code}`);
         }
     }

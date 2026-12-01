@@ -12,16 +12,16 @@ import { OtpService } from '../services/otp.service.js';
 @Injectable()
 export class EmailOtpStrategy extends PassportStrategy(Strategy, 'email-otp') {
     constructor(
-        private readonly otp: OtpService,
-        private readonly auth: AuthService,
+        private readonly otpService: OtpService,
+        private readonly authService: AuthService,
     ) {
         super();
     }
 
     async validate(req: Request): Promise<SessionDto> {
         const { email, code } = validateOrThrow(EmailVerifyDto, req.body);
-        await this.otp.verify(OtpPurpose.SIGN_IN, email, code);
+        await this.otpService.verify(OtpPurpose.SIGN_IN, email, code);
         const identity = { provider: AuthProvider.EMAIL, subject: email, email, emailVerified: true, displayName: null };
-        return this.auth.signInWithIdentity(identity, clientContext(req));
+        return this.authService.signInWithIdentity(identity, clientContext(req));
     }
 }

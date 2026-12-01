@@ -10,7 +10,7 @@ import { RedisHealthIndicator } from './redis.health.js';
 @Controller({ path: 'health', version: VERSION_NEUTRAL })
 export class HealthController {
     constructor(
-        private readonly health: HealthCheckService,
+        private readonly healthCheckService: HealthCheckService,
         private readonly db: TypeOrmHealthIndicator,
         private readonly redis: RedisHealthIndicator,
     ) {}
@@ -19,6 +19,6 @@ export class HealthController {
     @Public()
     @HealthCheck()
     check() {
-        return this.health.check([() => this.db.pingCheck('database', { timeout: 1500 }), () => this.redis.isHealthy('redis')]);
+        return this.healthCheckService.check([() => this.db.pingCheck('database', { timeout: 1500 }), () => this.redis.isHealthy('redis')]);
     }
 }

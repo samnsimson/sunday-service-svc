@@ -11,12 +11,12 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
 @Injectable()
 export class RedisHealthIndicator {
     constructor(
-        private readonly health: HealthIndicatorService,
+        private readonly healthIndicatorService: HealthIndicatorService,
         @InjectRedis() private readonly redis: Redis,
     ) {}
 
     async isHealthy(key: string, timeoutMs = 1500) {
-        const indicator = this.health.check(key);
+        const indicator = this.healthIndicatorService.check(key);
         try {
             const reply = await withTimeout(this.redis.ping(), timeoutMs);
             return reply === 'PONG' ? indicator.up() : indicator.down({ message: `unexpected reply ${String(reply)}` });

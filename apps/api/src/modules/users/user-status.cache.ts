@@ -10,14 +10,14 @@ const key = (userId: string) => `auth:user-active:${userId}`;
 export class UserStatusCache {
     constructor(
         @InjectRedis() private readonly redis: Redis,
-        private readonly users: UsersRepository,
+        private readonly userRepo: UsersRepository,
     ) {}
 
     async isActive(userId: string): Promise<boolean> {
         const cached = await this.redis.get(key(userId)).catch(() => null);
         if (cached !== null) return cached === '1';
 
-        const active = (await this.users.findActiveById(userId)) !== null;
+        const active = (await this.userRepo.findActiveById(userId)) !== null;
         await this.redis.set(key(userId), active ? '1' : '0', 'EX', TTL_SECONDS).catch(() => undefined);
         return active;
     }

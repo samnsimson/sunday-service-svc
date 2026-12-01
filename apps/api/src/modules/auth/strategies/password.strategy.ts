@@ -9,12 +9,12 @@ import { clientContext } from '../types/auth.types.js';
 
 @Injectable()
 export class PasswordStrategy extends PassportStrategy(Strategy, 'password') {
-    constructor(private readonly passwords: PasswordAuthService) {
+    constructor(private readonly passwordAuthService: PasswordAuthService) {
         super();
     }
 
     validate(req: Request): Promise<SessionDto> {
         const { email, password } = validateOrThrow(PasswordSignInDto, req.body);
-        return this.passwords.signIn(email, password, clientContext(req));
+        return this.passwordAuthService.signIn(email, password, clientContext(req));
     }
 }

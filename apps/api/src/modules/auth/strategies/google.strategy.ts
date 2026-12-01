@@ -12,13 +12,13 @@ import { GoogleIdTokenVerifier } from '../verifiers/google-id-token.verifier.js'
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     constructor(
         private readonly verifier: GoogleIdTokenVerifier,
-        private readonly auth: AuthService,
+        private readonly authService: AuthService,
     ) {
         super();
     }
 
     async validate(req: Request): Promise<SessionDto> {
         const identity = await this.verifier.verify(validateOrThrow(GoogleSignInDto, req.body));
-        return this.auth.signInWithIdentity(identity, clientContext(req));
+        return this.authService.signInWithIdentity(identity, clientContext(req));
     }
 }

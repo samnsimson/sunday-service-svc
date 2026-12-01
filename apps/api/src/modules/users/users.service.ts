@@ -8,22 +8,22 @@ import { toUser } from './user.mapper.js';
 @Injectable()
 export class UsersService {
     constructor(
-        private readonly users: UsersRepository,
-        private readonly identities: AuthIdentitiesRepository,
-        private readonly refreshTokens: RefreshTokensRepository,
+        private readonly userRepo: UsersRepository,
+        private readonly authIdentityRepo: AuthIdentitiesRepository,
+        private readonly refreshTokenRepo: RefreshTokensRepository,
         private readonly userStatus: UserStatusCache,
         private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     ) {}
 
     async getMe(userId: string): Promise<UserDto> {
-        const user = await this.users.findActiveById(userId);
+        const user = await this.userRepo.findActiveById(userId);
         if (!user) throw AppException.notFound('Account not found');
         return toUser(user);
     }
 
     async updateMe(userId: string, patch: UpdateMeDto): Promise<UserDto> {
         const changes = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
-        const user = await this.users.updateProfile(userId, changes);
+        const user = await this.userRepo.updateProfile(userId, changes);
         if (!user) throw AppException.notFound('Account not found');
         return toUser(user);
     }
@@ -31,10 +31,10 @@ export class UsersService {
     // SPEC-GAP: Apple token revocation (`/auth/revoke`) needs the Sign in with Apple private key.
     async deleteMe(userId: string): Promise<void> {
         const deleted = await this.txHost.withTransaction(async () => {
-            const found = await this.users.softDelete(userId);
+            const found = await this.userRepo.softDelete(userId);
             if (found) {
-                await this.identities.softDeleteAllForUser(userId);
-                await this.refreshTokens.revokeAllForUser(userId, 'account_deleted');
+                await this.authIdentityRepo.softDeleteAllForUser(userId);
+                await this.refreshTokenRepo.revokeAllForUser(userId, 'account_deleted');
             }
             return found;
         });

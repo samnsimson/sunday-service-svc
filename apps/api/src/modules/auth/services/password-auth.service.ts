@@ -20,60 +20,60 @@ const emailNotVerified = () => new AppException(ErrorCode.EMAIL_NOT_VERIFIED, 'C
 @Injectable()
 export class PasswordAuthService {
     constructor(
-        private readonly users: UsersRepository,
+        private readonly userRepo: UsersRepository,
         private readonly hasher: PasswordHasher,
-        private readonly otp: OtpService,
-        private readonly auth: AuthService,
-        private readonly tokens: TokenService,
+        private readonly otpService: OtpService,
+        private readonly authService: AuthService,
+        private readonly tokenService: TokenService,
         private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     ) {}
 
     async signUp(email: string, password: string, displayName: string | null, ip: string | null): Promise<void> {
         const passwordHash = await this.hasher.hash(password);
         const saved = await this.savePendingPassword(email, passwordHash, displayName);
-        if (saved) await this.otp.send(OtpPurpose.VERIFY_EMAIL, email, ip);
+        if (saved) await this.otpService.send(OtpPurpose.VERIFY_EMAIL, email, ip);
     }
 
     async resendVerification(email: string, ip: string | null): Promise<void> {
-        const user = await this.users.findWithPasswordHashByEmail(email);
+        const user = await this.userRepo.findWithPasswordHashByEmail(email);
         if (user && !user.emailVerifiedAt && user.passwordHash) {
-            await this.otp.send(OtpPurpose.VERIFY_EMAIL, email, ip);
+            await this.otpService.send(OtpPurpose.VERIFY_EMAIL, email, ip);
         }
     }
 
     async verifyEmail(email: string, code: string, password: string, client: ClientContext): Promise<SessionDto> {
-        await this.otp.verify(OtpPurpose.VERIFY_EMAIL, email, code);
+        await this.otpService.verify(OtpPurpose.VERIFY_EMAIL, email, code);
         const user = await this.findByCredentials(email, password);
         const isNewUser = user.emailVerifiedAt === null;
         const verified = await this.markVerified(user);
-        const session = await this.auth.startSession(verified, client, isNewUser);
-        if (isNewUser) await this.auth.sendWelcome(verified);
+        const session = await this.authService.startSession(verified, client, isNewUser);
+        if (isNewUser) await this.authService.sendWelcome(verified);
         return session;
     }
 
     async signIn(email: string, password: string, client: ClientContext): Promise<SessionDto> {
         const user = await this.findByCredentials(email, password);
         if (!user.emailVerifiedAt) throw emailNotVerified();
-        return this.auth.startSession(user, client, false);
+        return this.authService.startSession(user, client, false);
     }
 
     async forgotPassword(email: string, ip: string | null): Promise<void> {
-        const user = await this.users.findActiveByEmail(email);
-        if (user) await this.otp.send(OtpPurpose.RESET_PASSWORD, email, ip);
+        const user = await this.userRepo.findActiveByEmail(email);
+        if (user) await this.otpService.send(OtpPurpose.RESET_PASSWORD, email, ip);
     }
 
     async resetPassword(email: string, code: string, password: string): Promise<void> {
-        await this.otp.verify(OtpPurpose.RESET_PASSWORD, email, code);
-        const user = await this.users.findActiveByEmail(email);
+        await this.otpService.verify(OtpPurpose.RESET_PASSWORD, email, code);
+        const user = await this.userRepo.findActiveByEmail(email);
         if (!user) throw invalidCode();
         await this.replacePassword(user.id, await this.hasher.hash(password));
     }
 
     private async savePendingPassword(email: string, passwordHash: string, displayName: string | null): Promise<boolean> {
-        const existing = await this.users.findWithPasswordHashByEmail(email);
+        const existing = await this.userRepo.findWithPasswordHashByEmail(email);
         if (existing?.emailVerifiedAt) return false;
         if (existing) {
-            await this.users.setPasswordHash(existing.id, passwordHash);
+            await this.userRepo.setPasswordHash(existing.id, passwordHash);
             return true;
         }
         return this.createUnverifiedUser(email, passwordHash, displayName);
@@ -81,7 +81,7 @@ export class PasswordAuthService {
 
     private async createUnverifiedUser(email: string, passwordHash: string, displayName: string | null): Promise<boolean> {
         try {
-            await this.users.create({ email, emailVerifiedAt: null, displayName, passwordHash });
+            await this.userRepo.create({ email, emailVerifiedAt: null, displayName, passwordHash });
             return true;
         } catch (err) {
             if (isUniqueViolation(err)) return false;
@@ -90,22 +90,22 @@ export class PasswordAuthService {
     }
 
     private async findByCredentials(email: string, password: string): Promise<UserWithPassword> {
-        const user = await this.users.findWithPasswordHashByEmail(email);
+        const user = await this.userRepo.findWithPasswordHashByEmail(email);
         const valid = await this.hasher.verify(password, user?.passwordHash ?? null);
         if (!user || !valid) throw invalidCredentials();
         return user;
     }
 
     private async markVerified(user: UserEntity): Promise<UserEntity> {
-        await this.users.markEmailVerified(user.id);
-        return (await this.users.findActiveById(user.id)) ?? user;
+        await this.userRepo.markEmailVerified(user.id);
+        return (await this.userRepo.findActiveById(user.id)) ?? user;
     }
 
     private replacePassword(userId: string, passwordHash: string): Promise<void> {
         return this.txHost.withTransaction(async () => {
-            await this.users.setPasswordHash(userId, passwordHash);
-            await this.users.markEmailVerified(userId);
-            await this.tokens.revokeAll(userId, 'password_reset');
+            await this.userRepo.setPasswordHash(userId, passwordHash);
+            await this.userRepo.markEmailVerified(userId);
+            await this.tokenService.revokeAll(userId, 'password_reset');
         });
     }
 }

@@ -34,20 +34,20 @@ export function hashRefreshToken(token: string): string {
 @Injectable()
 export class TokenService {
     constructor(
-        private readonly jwt: JwtService,
-        private readonly config: AppConfigService,
-        private readonly refreshTokens: RefreshTokensRepository,
-        private readonly users: UsersRepository,
+        private readonly jwtService: JwtService,
+        private readonly configService: AppConfigService,
+        private readonly refreshTokenRepo: RefreshTokensRepository,
+        private readonly userRepo: UsersRepository,
         private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
     ) {}
 
     private get auth() {
-        return this.config.get('authConfig');
+        return this.configService.get('authConfig');
     }
 
     async signAccessToken(userId: string): Promise<IssuedAccessToken> {
         const { accessTtlSeconds, issuer, audience } = this.auth;
-        const token = await this.jwt.signAsync(
+        const token = await this.jwtService.signAsync(
             { typ: 'access' },
             { subject: userId, jwtid: randomUUID(), expiresIn: accessTtlSeconds, issuer, audience, algorithm: 'HS256' },
         );
@@ -72,42 +72,42 @@ export class TokenService {
     }
 
     async revokePresented(userId: string, presented: string): Promise<void> {
-        const token = await this.refreshTokens.findOwnedByHash(userId, hashRefreshToken(presented));
+        const token = await this.refreshTokenRepo.findOwnedByHash(userId, hashRefreshToken(presented));
         if (token) {
-            await this.refreshTokens.revokeFamily(userId, token.familyId, 'logout');
+            await this.refreshTokenRepo.revokeFamily(userId, token.familyId, 'logout');
         }
     }
 
     revokeAll(userId: string, reason: 'logout_all' | 'account_deleted' | 'password_reset' = 'logout_all'): Promise<number> {
-        return this.refreshTokens.revokeAllForUser(userId, reason);
+        return this.refreshTokenRepo.revokeAllForUser(userId, reason);
     }
 
     private async rotateInTransaction(presented: string, client: ClientContext): Promise<RotationOutcome> {
-        const current = await this.refreshTokens.findByHashForUpdate(hashRefreshToken(presented));
+        const current = await this.refreshTokenRepo.findByHashForUpdate(hashRefreshToken(presented));
         if (!current) return { kind: 'invalid' };
         if (current.revokedAt) return this.handleReuse(current);
         if (isPast(current.expiresAt)) return { kind: 'invalid' };
 
-        const user = await this.users.findActiveById(current.userId);
+        const user = await this.userRepo.findActiveById(current.userId);
         if (!user) return { kind: 'invalid' };
         return { kind: 'rotated', user, refreshToken: await this.replace(current, client) };
     }
 
     private async handleReuse({ userId, familyId }: RefreshTokenEntity): Promise<RotationOutcome> {
-        await this.refreshTokens.revokeFamily(userId, familyId, 'reuse_detected');
+        await this.refreshTokenRepo.revokeFamily(userId, familyId, 'reuse_detected');
         return { kind: 'reused' };
     }
 
     private async replace(current: RefreshTokenEntity, client: ClientContext): Promise<string> {
         const next = await this.createRefreshToken(current.userId, current.familyId, client);
-        await this.refreshTokens.markRotated(current.userId, current.id, next.id);
+        await this.refreshTokenRepo.markRotated(current.userId, current.id, next.id);
         return next.raw;
     }
 
     private async createRefreshToken(userId: string, familyId: string, client: ClientContext): Promise<{ id: string; raw: string }> {
         const raw = randomBytes(32).toString('base64url');
         const expiresAt = addDays(new Date(), this.auth.refreshTtlDays);
-        const row = await this.refreshTokens.create({
+        const row = await this.refreshTokenRepo.create({
             userId,
             familyId,
             tokenHash: hashRefreshToken(raw),

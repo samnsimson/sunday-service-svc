@@ -30,7 +30,7 @@ function displayNameFrom(fullName: AppleFullNameDto | undefined): string | null 
 export class AppleIdTokenVerifier {
     constructor(
         @Inject(APPLE_JWKS) private readonly jwks: JWTVerifyGetKey,
-        private readonly config: AppConfigService,
+        private readonly configService: AppConfigService,
     ) {}
 
     async verify({ identityToken, rawNonce, fullName }: AppleSignInDto): Promise<VerifiedIdentity> {
@@ -41,7 +41,7 @@ export class AppleIdTokenVerifier {
     }
 
     private async verifyToken(identityToken: string): Promise<AppleClaims> {
-        const audience = this.config.get('authConfig.appleBundleIds');
+        const audience = this.configService.get('authConfig.appleBundleIds');
         if (!audience.length) throw AppException.unauthorized('Sign in with Apple is not configured');
         try {
             const { payload } = await jwtVerify<AppleClaims>(identityToken, this.jwks, { issuer: APPLE_ISSUER, audience, algorithms: ['RS256'] });

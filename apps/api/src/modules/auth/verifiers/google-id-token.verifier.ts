@@ -16,7 +16,7 @@ interface GoogleClaims extends JWTPayload {
 export class GoogleIdTokenVerifier {
     constructor(
         @Inject(GOOGLE_JWKS) private readonly jwks: JWTVerifyGetKey,
-        private readonly config: AppConfigService,
+        private readonly configService: AppConfigService,
     ) {}
 
     async verify({ idToken }: GoogleSignInDto): Promise<VerifiedIdentity> {
@@ -35,7 +35,7 @@ export class GoogleIdTokenVerifier {
     }
 
     private async verifyToken(idToken: string): Promise<GoogleClaims> {
-        const audience = this.config.get('authConfig.googleClientIds');
+        const audience = this.configService.get('authConfig.googleClientIds');
         if (!audience.length) throw AppException.unauthorized('Google sign-in is not configured');
         try {
             const { payload } = await jwtVerify<GoogleClaims>(idToken, this.jwks, { issuer: GOOGLE_ISSUERS, audience, algorithms: ['RS256'] });

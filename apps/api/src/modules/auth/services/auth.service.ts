@@ -12,9 +12,9 @@ export class AuthService {
     private readonly logger = new Logger(AuthService.name);
 
     constructor(
-        private readonly users: UsersRepository,
-        private readonly identities: AuthIdentitiesRepository,
-        private readonly tokens: TokenService,
+        private readonly userRepo: UsersRepository,
+        private readonly authIdentityRepo: AuthIdentitiesRepository,
+        private readonly tokenService: TokenService,
         private readonly txHost: TransactionHost<TransactionalAdapterTypeOrm>,
         private readonly mailQueue: MailQueue,
     ) {}
@@ -29,7 +29,7 @@ export class AuthService {
     }
 
     async startSession(user: UserEntity, client: ClientContext, isNewUser: boolean): Promise<SessionDto> {
-        const tokens = await this.tokens.issueForNewSession(user.id, client);
+        const tokens = await this.tokenService.issueForNewSession(user.id, client);
         return this.toSession(user, tokens, isNewUser);
     }
 
@@ -43,16 +43,16 @@ export class AuthService {
     }
 
     async refresh(refreshToken: string, client: ClientContext): Promise<SessionDto> {
-        const { user, tokens } = await this.tokens.rotate(refreshToken, client);
+        const { user, tokens } = await this.tokenService.rotate(refreshToken, client);
         return this.toSession(user, tokens, false);
     }
 
     logout(userId: string, refreshToken: string): Promise<void> {
-        return this.tokens.revokePresented(userId, refreshToken);
+        return this.tokenService.revokePresented(userId, refreshToken);
     }
 
     async logoutAll(userId: string): Promise<void> {
-        await this.tokens.revokeAll(userId, 'logout_all');
+        await this.tokenService.revokeAll(userId, 'logout_all');
     }
 
     private async resolveUser(identity: VerifiedIdentity): Promise<{ user: UserEntity; isNewUser: boolean }> {
@@ -65,25 +65,25 @@ export class AuthService {
     }
 
     private async findUserByIdentity(identity: VerifiedIdentity): Promise<UserEntity | null> {
-        const existing = await this.identities.findActive(identity.provider, identity.subject);
+        const existing = await this.authIdentityRepo.findActive(identity.provider, identity.subject);
         if (!existing) return null;
 
-        const user = await this.users.findActiveById(existing.userId);
+        const user = await this.userRepo.findActiveById(existing.userId);
         if (!user) {
-            await this.identities.softDeleteAllForUser(existing.userId);
+            await this.authIdentityRepo.softDeleteAllForUser(existing.userId);
             return null;
         }
-        await this.identities.touch(existing.userId, existing.id);
+        await this.authIdentityRepo.touch(existing.userId, existing.id);
         return user;
     }
 
     private findUserByVerifiedEmail(identity: VerifiedIdentity): Promise<UserEntity | null> {
         if (!identity.email || !identity.emailVerified) return Promise.resolve(null);
-        return this.users.findActiveByEmail(identity.email);
+        return this.userRepo.findActiveByEmail(identity.email);
     }
 
     private createUser(identity: VerifiedIdentity): Promise<UserEntity> {
-        return this.users.create({
+        return this.userRepo.create({
             email: identity.email,
             emailVerifiedAt: identity.email && identity.emailVerified ? new Date() : null,
             displayName: identity.displayName,
@@ -91,26 +91,26 @@ export class AuthService {
     }
 
     private async linkIdentity(userId: string, identity: VerifiedIdentity): Promise<void> {
-        await this.identities.create(userId, { provider: identity.provider, providerSubject: identity.subject, email: identity.email });
+        await this.authIdentityRepo.create(userId, { provider: identity.provider, providerSubject: identity.subject, email: identity.email });
     }
 
     private async refreshProfileFromIdentity(user: UserEntity, identity: VerifiedIdentity): Promise<UserEntity> {
         const verified = await this.verifyEmailFromIdentity(user, identity);
         const named = await this.fillDisplayName(user, identity);
-        return verified || named ? ((await this.users.findActiveById(user.id)) ?? user) : user;
+        return verified || named ? ((await this.userRepo.findActiveById(user.id)) ?? user) : user;
     }
 
     private async verifyEmailFromIdentity(user: UserEntity, identity: VerifiedIdentity): Promise<boolean> {
         const sameEmail = !!identity.email && user.email?.toLowerCase() === identity.email.toLowerCase();
         if (!identity.emailVerified || user.emailVerifiedAt || !sameEmail) return false;
-        await this.users.markEmailVerified(user.id);
-        await this.users.setPasswordHash(user.id, null);
+        await this.userRepo.markEmailVerified(user.id);
+        await this.userRepo.setPasswordHash(user.id, null);
         return true;
     }
 
     private async fillDisplayName(user: UserEntity, identity: VerifiedIdentity): Promise<boolean> {
         if (!identity.displayName || user.displayName) return false;
-        await this.users.setDisplayNameIfEmpty(user.id, identity.displayName);
+        await this.userRepo.setDisplayNameIfEmpty(user.id, identity.displayName);
         return true;
     }
 
