@@ -31,3 +31,25 @@ When a task depends on how the app behaves in production - an error users hit, a
 
 - The Observe MCP server answers those questions directly: errors with their traces and logs, slow operations, jobs, and what a release changed (`find_regressions`, `diff_release`). It is included on the Pro plan and above. In Claude Code: `claude mcp add observe --transport http https://observe-api.nestjs.com/mcp`, and the client opens a browser to approve. Other clients: https://www.observe.nestjs.com/documentation/mcp
 - Without it, the user can open the request or error in the Observe dashboard and click **Copy agent prompt**, which hands over that page's trace, stack and logs as text.
+
+## File organization
+
+One exported item per file. Never add a second export to an existing file. Put it in a new file instead.
+
+- Name files `<kebab-name>.<kind>.ts`, where the kind is one of: `constant`, `type` (interfaces and type aliases), `enum`, `util`, `decorator`, `dto`, `guard`, `provider`, `job`, `error`, `service`, `repository`, `entity`, `module`, `controller`, `strategy`.
+- Group files by kind in folders inside their feature, for example `modules/auth/constants/`, `types/`, `utils/`, `decorators/`, `guards/`, `providers/`, `dto/<group>/`. Libraries follow the same layout under `libs/<lib>/src/`.
+- Each library exposes its files through `index.ts` barrels. Code outside a library imports it through its `@app/<lib>` alias. Code inside an app or library imports other files directly by relative path.
+- Allowed exceptions:
+  - An `as const` object with a type of the same name (`export const ErrorCode = {...} as const; export type ErrorCode = ...`), in a `*.enum.ts` file.
+  - A single destructuring export, such as `export const { ObserveModule, ObserveInstrument } = createObserveModule()`.
+  - `index.ts` barrels.
+- Helpers that aren't exported may stay private inside the file that uses them.
+
+## Dependency naming
+
+Name each constructor-injected dependency after its role:
+
+- Repositories: `<singularEntity>Repo`, for example `UsersRepository` → `userRepo` and `EmailOtpsRepository` → `emailOtpRepo`.
+- Services: `<name>Service`, for example `AuthService` → `authService`, `AppConfigService` → `configService` and `JwtService` → `jwtService`.
+
+Never use bare plurals like `users`, because they don't say whether the value is an entity, a repository or a service. Helpers that aren't services keep descriptive names: `hasher` (`PasswordHasher`), `userStatus` (`UserStatusCache`), `mailQueue`, `redis` and `txHost`.
