@@ -1,6 +1,6 @@
 import { registerAs } from '@nestjs/config';
 import { IsDefined, IsInt, IsString, Matches, Max, Min, MinLength } from 'class-validator';
-import { parseEnv, ToInt, ToList } from './parse-env.js';
+import { Env } from './parse-env.js';
 
 const DURATION = /^(\d+)([smhd])$/;
 const UNIT_SECONDS = { s: 1, m: 60, h: 3600, d: 86_400 } as const;
@@ -29,7 +29,7 @@ class AuthEnv {
     @IsString()
     JWT_AUDIENCE = 'selah-app';
 
-    @ToInt()
+    @Env.toInt()
     @Min(1)
     @Max(365)
     @IsInt()
@@ -40,23 +40,23 @@ class AuthEnv {
     @IsDefined({ message: '$property is required' })
     OTP_HMAC_SECRET!: string;
 
-    @ToInt()
+    @Env.toInt()
     @Min(1)
     @Max(60)
     @IsInt()
     OTP_TTL_MINUTES = 10;
 
-    @ToList()
+    @Env.toList()
     @IsString({ each: true })
     APPLE_BUNDLE_IDS: string[] = [];
 
-    @ToList()
+    @Env.toList()
     @IsString({ each: true })
     GOOGLE_CLIENT_IDS: string[] = [];
 }
 
 export const authConfig = registerAs('authConfig', () => {
-    const env = parseEnv('authConfig', AuthEnv);
+    const env = Env.parse('authConfig', AuthEnv);
     return {
         accessSecret: env.JWT_ACCESS_SECRET,
         accessTtlSeconds: durationToSeconds(env.JWT_ACCESS_TTL),

@@ -1,6 +1,6 @@
 import { registerAs } from '@nestjs/config';
 import { IsIn } from 'class-validator';
-import { parseEnv } from './parse-env.js';
+import { Env } from './parse-env.js';
 
 const NODE_ENVS = ['development', 'test', 'production'] as const;
 
@@ -10,7 +10,7 @@ class AppEnv {
 }
 
 export const appConfig = registerAs('appConfig', () => {
-    const env = parseEnv('appConfig', AppEnv);
+    const env = Env.parse('appConfig', AppEnv);
     return {
         nodeEnv: env.NODE_ENV,
         isProduction: env.NODE_ENV === 'production',

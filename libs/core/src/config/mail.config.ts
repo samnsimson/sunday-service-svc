@@ -1,6 +1,6 @@
 import { registerAs } from '@nestjs/config';
 import { IsIn, IsNotEmpty, IsOptional, IsString, MinLength, ValidateIf } from 'class-validator';
-import { EnvValidationError, parseEnv } from './parse-env.js';
+import { Env, EnvValidationError } from './parse-env.js';
 
 // SPEC-GAP: the provider is an open question (Postmark / Resend / SES). Resend and Postmark are
 const TRANSPORTS = ['log', 'memory', 'resend', 'postmark'] as const;
@@ -26,7 +26,7 @@ class MailEnv {
 }
 
 export const mailConfig = registerAs('mailConfig', () => {
-    const env = parseEnv('mailConfig', MailEnv);
+    const env = Env.parse('mailConfig', MailEnv);
     if (env.NODE_ENV === 'production' && !sendsMail(env.MAIL_TRANSPORT)) {
         throw new EnvValidationError('mailConfig', ['MAIL_TRANSPORT must be a real provider (resend, postmark) in production']);
     }
