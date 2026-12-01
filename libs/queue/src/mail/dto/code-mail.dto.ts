@@ -1,6 +1,6 @@
 import { IsEmail, IsISO8601, Matches } from 'class-validator';
 
-export class CodeMailJob {
+export class CodeMailJobDto {
     @IsEmail()
     email: string;
 

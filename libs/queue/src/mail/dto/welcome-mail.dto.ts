@@ -1,6 +1,6 @@
 import { IsEmail, IsOptional, IsString, IsUUID } from 'class-validator';
 
-export class WelcomeMailJob {
+export class WelcomeMailJobDto {
     @IsUUID()
     userId: string;
 

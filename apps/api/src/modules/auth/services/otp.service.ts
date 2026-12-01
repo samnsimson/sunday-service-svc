@@ -4,7 +4,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ErrorCode, OtpPurpose } from '@app/contracts';
 import { AppConfigService, AppException, maskEmail } from '@app/core';
 import { type EmailOtpEntity, EmailOtpsRepository, type TransactionalAdapterTypeOrm, TransactionHost } from '@app/database';
-import { type CodeMailJob, MailQueue } from '@app/queue';
+import { type CodeMailJobDto, MailQueue } from '@app/queue';
 import { OTP_MAX_ATTEMPTS } from '../constants/otp-max-attempts.constant.js';
 import { generateOtpCode } from '../utils/generate-otp-code.util.js';
 
@@ -12,7 +12,7 @@ import { generateOtpCode } from '../utils/generate-otp-code.util.js';
 @Injectable()
 export class OtpService {
     private readonly logger = new Logger(OtpService.name);
-    private readonly senders: Record<OtpPurpose, (job: CodeMailJob) => Promise<void>> = {
+    private readonly senders: Record<OtpPurpose, (job: CodeMailJobDto) => Promise<void>> = {
         [OtpPurpose.SIGN_IN]: (job) => this.mailQueue.sendSignInCode(job),
         [OtpPurpose.VERIFY_EMAIL]: (job) => this.mailQueue.sendVerificationCode(job),
         [OtpPurpose.RESET_PASSWORD]: (job) => this.mailQueue.sendPasswordResetCode(job),
@@ -42,9 +42,7 @@ export class OtpService {
         this.assertUsable(otp);
         const attempts = await this.emailOtpRepo.registerAttempt(otp.id, OTP_MAX_ATTEMPTS);
         if (attempts === null) throw this.locked();
-        if (!this.matches(otp.codeHash, email, code)) {
-            throw attempts >= OTP_MAX_ATTEMPTS ? this.locked() : this.invalid();
-        }
+        if (!this.matches(otp.codeHash, email, code)) throw attempts >= OTP_MAX_ATTEMPTS ? this.locked() : this.invalid();
         if (!(await this.emailOtpRepo.consume(otp.id))) throw this.invalid();
     }
 
@@ -57,7 +55,7 @@ export class OtpService {
         return expiresAt;
     }
 
-    private async enqueue(purpose: OtpPurpose, job: CodeMailJob): Promise<void> {
+    private async enqueue(purpose: OtpPurpose, job: CodeMailJobDto): Promise<void> {
         try {
             await this.senders[purpose](job);
         } catch (err) {
@@ -67,9 +65,7 @@ export class OtpService {
 
     private assertUsable(otp: EmailOtpEntity): void {
         if (otp.attempts >= OTP_MAX_ATTEMPTS) throw this.locked();
-        if (isPast(otp.expiresAt)) {
-            throw AppException.unauthorized('This code has expired. Request a new one.', ErrorCode.OTP_EXPIRED);
-        }
+        if (isPast(otp.expiresAt)) throw AppException.unauthorized('This code has expired. Request a new one.', ErrorCode.OTP_EXPIRED);
     }
 
     private matches(codeHash: string, email: string, code: string): boolean {
