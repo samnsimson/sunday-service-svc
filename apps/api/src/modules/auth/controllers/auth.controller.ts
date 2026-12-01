@@ -31,9 +31,9 @@ import { type AuthUser, clientContext } from '../types/auth.types.js';
 @Controller('auth')
 export class AuthController {
     constructor(
-        private readonly auth: AuthService,
-        private readonly otp: OtpService,
-        private readonly passwords: PasswordAuthService,
+        private readonly authService: AuthService,
+        private readonly otpService: OtpService,
+        private readonly passwordService: PasswordAuthService,
     ) {}
 
     @Public()
@@ -62,7 +62,7 @@ export class AuthController {
     @HttpCode(HttpStatus.ACCEPTED)
     @ApiAcceptedResponse({ description: 'A code was sent if the address can receive mail' })
     async emailStart(@Body() body: EmailStartDto, @Req() req: Request): Promise<void> {
-        await this.otp.send(OtpPurpose.SIGN_IN, body.email, clientContext(req).ip);
+        await this.otpService.send(OtpPurpose.SIGN_IN, body.email, clientContext(req).ip);
     }
 
     @Public()
@@ -81,7 +81,7 @@ export class AuthController {
     @HttpCode(HttpStatus.ACCEPTED)
     @ApiAcceptedResponse({ description: 'A verification code was sent if the address can be registered' })
     async passwordSignUp(@Body() body: PasswordSignUpDto, @Req() req: Request): Promise<void> {
-        await this.passwords.signUp(body.email, body.password, body.displayName ?? null, clientContext(req).ip);
+        await this.passwordService.signUp(body.email, body.password, body.displayName ?? null, clientContext(req).ip);
     }
 
     @Public()
@@ -89,7 +89,7 @@ export class AuthController {
     @HttpCode(HttpStatus.OK)
     @ApiOkResponse({ type: SessionDto })
     passwordVerifyEmail(@Body() body: VerifyEmailDto, @Req() req: Request): Promise<SessionDto> {
-        return this.passwords.verifyEmail(body.email, body.code, body.password, clientContext(req));
+        return this.passwordService.verifyEmail(body.email, body.code, body.password, clientContext(req));
     }
 
     @Public()
@@ -98,7 +98,7 @@ export class AuthController {
     @HttpCode(HttpStatus.ACCEPTED)
     @ApiAcceptedResponse({ description: 'A new code was sent if the account is waiting for verification' })
     async passwordResendVerification(@Body() body: ResendVerificationDto, @Req() req: Request): Promise<void> {
-        await this.passwords.resendVerification(body.email, clientContext(req).ip);
+        await this.passwordService.resendVerification(body.email, clientContext(req).ip);
     }
 
     @Public()
@@ -118,7 +118,7 @@ export class AuthController {
     @HttpCode(HttpStatus.ACCEPTED)
     @ApiAcceptedResponse({ description: 'A reset code was sent if the address has an account' })
     async passwordForgot(@Body() body: ForgotPasswordDto, @Req() req: Request): Promise<void> {
-        await this.passwords.forgotPassword(body.email, clientContext(req).ip);
+        await this.passwordService.forgotPassword(body.email, clientContext(req).ip);
     }
 
     @Public()
@@ -126,7 +126,7 @@ export class AuthController {
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiNoContentResponse({ description: 'Password changed; every existing session is signed out' })
     passwordReset(@Body() body: ResetPasswordDto): Promise<void> {
-        return this.passwords.resetPassword(body.email, body.code, body.password);
+        return this.passwordService.resetPassword(body.email, body.code, body.password);
     }
 
     @Public()
@@ -134,7 +134,7 @@ export class AuthController {
     @HttpCode(HttpStatus.OK)
     @ApiOkResponse({ type: SessionDto })
     refresh(@Body() body: RefreshTokenDto, @Req() req: Request): Promise<SessionDto> {
-        return this.auth.refresh(body.refreshToken, clientContext(req));
+        return this.authService.refresh(body.refreshToken, clientContext(req));
     }
 
     @ApiBearerAuth()
@@ -142,7 +142,7 @@ export class AuthController {
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiNoContentResponse()
     logout(@CurrentUser() user: AuthUser, @Body() body: RefreshTokenDto): Promise<void> {
-        return this.auth.logout(user.id, body.refreshToken);
+        return this.authService.logout(user.id, body.refreshToken);
     }
 
     @ApiBearerAuth()
@@ -150,6 +150,6 @@ export class AuthController {
     @HttpCode(HttpStatus.NO_CONTENT)
     @ApiNoContentResponse()
     logoutAll(@CurrentUser() user: AuthUser): Promise<void> {
-        return this.auth.logoutAll(user.id);
+        return this.authService.logoutAll(user.id);
     }
 }
