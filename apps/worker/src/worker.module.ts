@@ -8,6 +8,12 @@ import { MailWorkerModule } from './mail/mail-worker.module.js';
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
-    imports: [CoreModule, ObserveModule.forRootAsync(observeOptionsFactory('sunday-service-worker')), DatabaseModule, QueueModule.forRoot(), MailWorkerModule],
+    imports: [
+        CoreModule,
+        ObserveModule.forRootAsync(observeOptionsFactory('sunday-service-worker')),
+        DatabaseModule,
+        QueueModule.forRoot('worker'),
+        MailWorkerModule,
+    ],
 })
 export class WorkerModule {}

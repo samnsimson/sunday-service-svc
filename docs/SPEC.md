@@ -532,7 +532,7 @@ Swagger: register every route with typed request **and** response DTOs (`@ApiOkR
 
 ### 10.1 Queue
 - Queue `sermon-processing`. Job name `process-sermon`, payload `{ sermonId, fromStep? }`, validated by the `ProcessSermonJob` class-validator DTO in `libs/queue`.
-- `jobId = sermonId:{attempt}` prevents duplicates.
+- `jobId = sermonId-{attempt}` prevents duplicates (BullMQ rejects custom ids with a single `:`).
 - Options: `attempts: 3`, exponential backoff (30 s base), `removeOnComplete: 1000`.
 - Concurrency per worker: 2 (configurable).
 - **Each step is idempotent.** It persists its output (to the sermon row or storage) before the next step starts. On retry the processor skips steps whose output already exists, so `fromStep` resumes correctly.

@@ -15,4 +15,4 @@ export class ProcessSermonJob {
     fromStep?: PipelineStep;
 }
 
-export const processSermonJobId = (sermonId: string, attempt: number) => `${sermonId}:${attempt}`;
+export const processSermonJobId = (sermonId: string, attempt: number) => `${sermonId}-${attempt}`;

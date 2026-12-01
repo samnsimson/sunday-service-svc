@@ -18,7 +18,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         CoreModule,
         ObserveModule.forRootAsync(observeOptionsFactory('sunday-service-svc')),
         DatabaseModule,
-        QueueModule.forRoot(),
+        QueueModule.forRoot('producer'),
         ThrottlingModule,
         HealthModule,
         AuthModule,
