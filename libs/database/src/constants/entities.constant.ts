@@ -1,3 +1,4 @@
+import { AudioChunkEntity } from '../entities/audio-chunk.entity.js';
 import { AuthIdentityEntity } from '../entities/auth-identity.entity.js';
 import { EmailOtpEntity } from '../entities/email-otp.entity.js';
 import { RefreshTokenEntity } from '../entities/refresh-token.entity.js';
@@ -20,4 +21,5 @@ export const ENTITIES = [
     SermonQuoteEntity,
     SermonTakeawayEntity,
     SermonMarkEntity,
+    AudioChunkEntity,
 ];

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import type { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { ErrorCode, SermonStatus } from '@app/contracts';
 import type { EntityTarget, ObjectLiteral, Repository } from 'typeorm';
 import { SERMON_SEARCH_VECTOR_SQL } from '../constants/sermon-search-vector-sql.constant.js';
 import { SermonMarkEntity } from '../entities/sermon-mark.entity.js';
@@ -10,6 +11,9 @@ import { SermonTakeawayEntity } from '../entities/sermon-takeaway.entity.js';
 import { SermonVerseEntity } from '../entities/sermon-verse.entity.js';
 import { SermonEntity } from '../entities/sermon.entity.js';
 import type { LibraryQuery } from '../types/library-query.type.js';
+import type { NewRecordingSermon } from '../types/new-recording-sermon.type.js';
+import type { NewSermonMark } from '../types/new-sermon-mark.type.js';
+import type { SermonOwner } from '../types/sermon-owner.type.js';
 import type { LibraryRow } from '../types/library-row.type.js';
 import type { NewSermonPoint } from '../types/new-sermon-point.type.js';
 import type { SermonDetailsPatch } from '../types/sermon-details-patch.type.js';
@@ -65,6 +69,54 @@ export class SermonsRepository extends BaseRepository<SermonEntity> {
             hasHighlights: raw[i].has_highlights,
             snippet: search ? raw[i].snippet : null,
         }));
+    }
+
+    async createForRecording(userId: string, sermon: NewRecordingSermon): Promise<SermonEntity | null> {
+        await this.repo
+            .createQueryBuilder()
+            .insert()
+            .values({ ...sermon, userId, status: SermonStatus.RECORDING })
+            .orIgnore()
+            .execute();
+        return this.repo.findOne({ where: { userId, clientId: sermon.clientId }, withDeleted: true });
+    }
+
+    async beginProcessing(userId: string, sermonId: string, durationMs: number): Promise<boolean> {
+        const result = await this.repo.update({ id: sermonId, userId, status: SermonStatus.RECORDING }, { status: SermonStatus.UPLOADING, durationMs });
+        return (result.affected ?? 0) > 0;
+    }
+
+    async replaceMarks(userId: string, sermonId: string, marks: NewSermonMark[]): Promise<void> {
+        const repo = this.child(SermonMarkEntity);
+        await repo.delete({ sermonId, userId });
+        if (marks.length) await repo.insert(marks.map((mark) => ({ ...mark, sermonId, userId })));
+    }
+
+    countVerses(userId: string, sermonId: string): Promise<number> {
+        return this.child(SermonVerseEntity).countBy({ sermonId, userId });
+    }
+
+    async failAbandonedUploads(idleSince: Date): Promise<number> {
+        const result = await this.repo
+            .createQueryBuilder()
+            .update()
+            .set({ status: SermonStatus.FAILED, errorCode: ErrorCode.UPLOAD_ABANDONED })
+            .where('deleted_at IS NULL AND status IN (:...statuses) AND updated_at < :idleSince', {
+                statuses: [SermonStatus.RECORDING, SermonStatus.UPLOADING],
+                idleSince,
+            })
+            .andWhere('NOT EXISTS (SELECT 1 FROM audio_chunks c WHERE c.sermon_id = sermons.id AND c.updated_at >= :idleSince)')
+            .execute();
+        return result.affected ?? 0;
+    }
+
+    findAbandonedChunkOwners(failedBefore: Date): Promise<SermonOwner[]> {
+        return this.txHost.tx.query(
+            `SELECT s.user_id AS "userId", s.id AS "sermonId" FROM sermons s
+             WHERE s.status = $1 AND s.error_code = $2 AND s.updated_at < $3
+               AND EXISTS (SELECT 1 FROM audio_chunks c WHERE c.sermon_id = s.id)`,
+            [SermonStatus.FAILED, ErrorCode.UPLOAD_ABANDONED, failedBefore],
+        );
     }
 
     findOwnedById(userId: string, sermonId: string): Promise<SermonEntity | null> {

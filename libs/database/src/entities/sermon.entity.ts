@@ -6,6 +6,7 @@ import { UserEntity } from './user.entity.js';
 
 @Entity('sermons')
 @Index('sermons_user_recorded_at_idx', { synchronize: false })
+@Index('sermons_user_client_id_unique', ['userId', 'clientId'], { unique: true, where: '"client_id" IS NOT NULL' })
 export class SermonEntity extends BaseEntity {
     @Column({ type: 'uuid' })
     userId: string;
@@ -13,6 +14,10 @@ export class SermonEntity extends BaseEntity {
     @ManyToOne(() => UserEntity, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'user_id' })
     user?: Relation<UserEntity>;
+
+    // SPEC-GAP: 6.2 has no column for POST /v1/sermons' clientId; it makes the create idempotent per user.
+    @Column({ type: 'text', nullable: true })
+    clientId: string | null;
 
     @Column({ type: 'text', nullable: true })
     title: string | null;

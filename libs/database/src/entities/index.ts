@@ -1,3 +1,4 @@
+export * from './audio-chunk.entity.js';
 export * from './auth-identity.entity.js';
 export * from './base.entity.js';
 export * from './email-otp.entity.js';
