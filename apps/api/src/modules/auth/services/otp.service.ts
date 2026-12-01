@@ -1,4 +1,5 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { addMinutes, isPast } from 'date-fns';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ErrorCode, OtpPurpose } from '@app/contracts';
 import { AppConfigService, AppException, maskEmail } from '@app/core';
@@ -15,7 +16,6 @@ export function generateOtpCode(): string {
 @Injectable()
 export class OtpService {
     private readonly logger = new Logger(OtpService.name);
-
     private readonly senders: Record<OtpPurpose, (job: CodeMailJob) => Promise<void>> = {
         [OtpPurpose.SIGN_IN]: (job) => this.mailQueue.sendSignInCode(job),
         [OtpPurpose.VERIFY_EMAIL]: (job) => this.mailQueue.sendVerificationCode(job),
@@ -53,7 +53,7 @@ export class OtpService {
     }
 
     private async store(purpose: OtpPurpose, email: string, code: string, requestedIp: string | null): Promise<Date> {
-        const expiresAt = new Date(Date.now() + this.config.get('authConfig.otpTtlMinutes') * 60_000);
+        const expiresAt = addMinutes(new Date(), this.config.get('authConfig.otpTtlMinutes'));
         await this.txHost.withTransaction(async () => {
             await this.otps.supersedeUnconsumed(email, purpose);
             await this.otps.create({ email, purpose, codeHash: this.hash(email, code), expiresAt, requestedIp });
@@ -71,7 +71,7 @@ export class OtpService {
 
     private assertUsable(otp: EmailOtpEntity): void {
         if (otp.attempts >= OTP_MAX_ATTEMPTS) throw this.locked();
-        if (otp.expiresAt.getTime() <= Date.now()) {
+        if (isPast(otp.expiresAt)) {
             throw AppException.unauthorized('This code has expired. Request a new one.', ErrorCode.OTP_EXPIRED);
         }
     }

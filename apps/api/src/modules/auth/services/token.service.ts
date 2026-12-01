@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { addDays, addSeconds, isPast } from 'date-fns';
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ErrorCode } from '@app/contracts';
@@ -50,7 +51,7 @@ export class TokenService {
             { typ: 'access' },
             { subject: userId, jwtid: randomUUID(), expiresIn: accessTtlSeconds, issuer, audience, algorithm: 'HS256' },
         );
-        return { token, expiresAt: new Date(Date.now() + accessTtlSeconds * 1000) };
+        return { token, expiresAt: addSeconds(new Date(), accessTtlSeconds) };
     }
 
     async issueForNewSession(userId: string, client: ClientContext): Promise<IssuedTokens> {
@@ -85,7 +86,7 @@ export class TokenService {
         const current = await this.refreshTokens.findByHashForUpdate(hashRefreshToken(presented));
         if (!current) return { kind: 'invalid' };
         if (current.revokedAt) return this.handleReuse(current);
-        if (current.expiresAt.getTime() <= Date.now()) return { kind: 'invalid' };
+        if (isPast(current.expiresAt)) return { kind: 'invalid' };
 
         const user = await this.users.findActiveById(current.userId);
         if (!user) return { kind: 'invalid' };
@@ -105,7 +106,7 @@ export class TokenService {
 
     private async createRefreshToken(userId: string, familyId: string, client: ClientContext): Promise<{ id: string; raw: string }> {
         const raw = randomBytes(32).toString('base64url');
-        const expiresAt = new Date(Date.now() + this.auth.refreshTtlDays * 86_400_000);
+        const expiresAt = addDays(new Date(), this.auth.refreshTtlDays);
         const row = await this.refreshTokens.create({
             userId,
             familyId,

@@ -1,9 +1,10 @@
 import { registerAs } from '@nestjs/config';
+import { secondsInDay, secondsInHour, secondsInMinute } from 'date-fns/constants';
 import { IsDefined, IsInt, IsString, Matches, Max, Min, MinLength } from 'class-validator';
 import { Env } from './parse-env.js';
 
 const DURATION = /^(\d+)([smhd])$/;
-const UNIT_SECONDS = { s: 1, m: 60, h: 3600, d: 86_400 } as const;
+const UNIT_SECONDS = { s: 1, m: secondsInMinute, h: secondsInHour, d: secondsInDay } as const;
 
 export function durationToSeconds(value: string): number {
     const match = DURATION.exec(value);
