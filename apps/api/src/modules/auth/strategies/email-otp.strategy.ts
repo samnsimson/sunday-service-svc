@@ -21,9 +21,7 @@ export class EmailOtpStrategy extends PassportStrategy(Strategy, 'email-otp') {
     async validate(req: Request): Promise<SessionDto> {
         const { email, code } = validateOrThrow(EmailVerifyDto, req.body);
         await this.otp.verify(OtpPurpose.SIGN_IN, email, code);
-        return this.auth.signInWithIdentity(
-            { provider: AuthProvider.EMAIL, subject: email, email, emailVerified: true, displayName: null },
-            clientContext(req),
-        );
+        const identity = { provider: AuthProvider.EMAIL, subject: email, email, emailVerified: true, displayName: null };
+        return this.auth.signInWithIdentity(identity, clientContext(req));
     }
 }

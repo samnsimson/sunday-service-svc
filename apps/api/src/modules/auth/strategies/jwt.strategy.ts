@@ -23,12 +23,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     }
 
     async validate(payload: AccessTokenClaims): Promise<AuthUser> {
-        if (payload.typ !== 'access' || typeof payload.sub !== 'string') {
-            throw AppException.unauthorized('Invalid access token');
-        }
-        if (!(await this.userStatus.isActive(payload.sub))) {
-            throw AppException.unauthorized('Account not found');
-        }
+        if (payload.typ !== 'access' || typeof payload.sub !== 'string') throw AppException.unauthorized('Invalid access token');
+        if (!(await this.userStatus.isActive(payload.sub))) throw AppException.unauthorized('Account not found');
         return { id: payload.sub };
     }
 }

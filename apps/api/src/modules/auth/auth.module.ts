@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { JwtModule, type JwtModuleOptions } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { AppConfigService, authConfig } from '@app/core';
 import { MailQueueModule } from '@app/queue';
@@ -21,22 +21,20 @@ import { AppleIdTokenVerifier } from './verifiers/apple-id-token.verifier.js';
 import { GoogleIdTokenVerifier } from './verifiers/google-id-token.verifier.js';
 import { JWKS_PROVIDERS } from './verifiers/jwks.providers.js';
 
+function jwtOptions(config: AppConfigService): JwtModuleOptions {
+    const { accessSecret, issuer, audience } = config.get('authConfig');
+    return {
+        secret: accessSecret,
+        signOptions: { algorithm: 'HS256', issuer, audience },
+        verifyOptions: { algorithms: ['HS256'], issuer, audience },
+    };
+}
+
 @Module({
     imports: [
         ConfigModule.forFeature(authConfig),
         PassportModule,
-        JwtModule.registerAsync({
-            imports: [ConfigModule.forFeature(authConfig)],
-            inject: [AppConfigService],
-            useFactory: (config: AppConfigService) => {
-                const { accessSecret, issuer, audience } = config.get('authConfig');
-                return {
-                    secret: accessSecret,
-                    signOptions: { algorithm: 'HS256', issuer, audience },
-                    verifyOptions: { algorithms: ['HS256'], issuer, audience },
-                };
-            },
-        }),
+        JwtModule.registerAsync({ imports: [ConfigModule.forFeature(authConfig)], inject: [AppConfigService], useFactory: jwtOptions }),
         MailQueueModule,
         UsersModule,
     ],

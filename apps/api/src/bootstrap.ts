@@ -8,20 +8,24 @@ export const JSON_BODY_LIMIT = '1mb';
 
 export function configureApp(app: NestExpressApplication): void {
     const config = app.get(AppConfigService);
-    const origins = config.get('httpConfig.corsOrigins');
+    configureMiddleware(app);
+    configureHttp(app, config.get('httpConfig.corsOrigins'));
+    if (!config.get('appConfig.isProduction')) setupSwagger(app);
+}
 
+function configureMiddleware(app: NestExpressApplication): void {
     app.use(helmet());
     app.use(requestIdMiddleware);
     app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
     app.useBodyParser('urlencoded', { limit: JSON_BODY_LIMIT, extended: false });
     app.set('trust proxy', 1);
     app.disable('x-powered-by');
+}
 
-    app.enableCors({ origin: origins.length ? origins : false });
+function configureHttp(app: NestExpressApplication, corsOrigins: string[]): void {
+    app.enableCors({ origin: corsOrigins.length ? corsOrigins : false });
     app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
     app.enableShutdownHooks();
-
-    if (!config.get('appConfig.isProduction')) setupSwagger(app);
 }
 
 export function setupSwagger(app: NestExpressApplication): void {

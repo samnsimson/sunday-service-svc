@@ -3,6 +3,11 @@ import { HealthIndicatorService } from '@nestjs/terminus';
 import type { Redis } from 'ioredis';
 import { InjectRedis } from '@app/core';
 
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`timeout after ${timeoutMs}ms`)), timeoutMs).unref());
+    return Promise.race([promise, timeout]);
+}
+
 @Injectable()
 export class RedisHealthIndicator {
     constructor(
@@ -13,10 +18,7 @@ export class RedisHealthIndicator {
     async isHealthy(key: string, timeoutMs = 1500) {
         const indicator = this.health.check(key);
         try {
-            const reply = await Promise.race([
-                this.redis.ping(),
-                new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`timeout after ${timeoutMs}ms`)), timeoutMs).unref()),
-            ]);
+            const reply = await withTimeout(this.redis.ping(), timeoutMs);
             return reply === 'PONG' ? indicator.up() : indicator.down({ message: `unexpected reply ${String(reply)}` });
         } catch (err) {
             return indicator.down({ message: err instanceof Error ? err.message : 'unreachable' });

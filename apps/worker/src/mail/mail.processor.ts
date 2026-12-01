@@ -5,10 +5,12 @@ import { maskEmail } from '@app/core';
 import { AccountMailer } from '@app/mail';
 import { CodeMailJob, type CodeMailJobName, MAIL_QUEUE, MailJob, parseJobData, WelcomeMailJob } from '@app/queue';
 
+type CodeSender = (email: string, code: string) => Promise<void>;
+
 @Processor(MAIL_QUEUE, { concurrency: 5 })
 export class MailProcessor extends WorkerHost {
     private readonly logger = new Logger(MailProcessor.name);
-    private readonly codeSenders: Record<CodeMailJobName, (email: string, code: string) => Promise<void>> = {
+    private readonly codeSenders: Record<CodeMailJobName, CodeSender> = {
         [MailJob.SIGN_IN_CODE]: (email, code) => this.mailer.sendSignInCode(email, code),
         [MailJob.VERIFY_EMAIL_CODE]: (email, code) => this.mailer.sendVerificationCode(email, code),
         [MailJob.PASSWORD_RESET_CODE]: (email, code) => this.mailer.sendPasswordResetCode(email, code),
@@ -19,13 +21,18 @@ export class MailProcessor extends WorkerHost {
     }
 
     async process(job: Job): Promise<void> {
-        const name = job.name as MailJob;
-        if (name === MailJob.WELCOME) {
-            const { email, displayName } = await parseJobData(WelcomeMailJob, job.data);
-            return this.mailer.sendWelcome(email, displayName ?? null);
-        }
-        const send = this.codeSenders[name];
+        if (job.name === MailJob.WELCOME) return this.sendWelcome(job);
+        const send = this.codeSenders[job.name as CodeMailJobName];
         if (!send) throw new UnrecoverableError(`Unknown mail job: ${job.name}`);
+        return this.sendCode(job, send);
+    }
+
+    private async sendWelcome(job: Job): Promise<void> {
+        const { email, displayName } = await parseJobData(WelcomeMailJob, job.data);
+        await this.mailer.sendWelcome(email, displayName ?? null);
+    }
+
+    private async sendCode(job: Job, send: CodeSender): Promise<void> {
         const { email, code, expiresAt } = await parseJobData(CodeMailJob, job.data);
         if (new Date(expiresAt).getTime() <= Date.now()) {
             this.logger.warn(`Skipping expired ${job.name} email to ${maskEmail(email)}`);

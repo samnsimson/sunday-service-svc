@@ -25,26 +25,29 @@ export function parseEnv<T extends object>(namespace: string, schema: ClassConst
     return env;
 }
 
-export const ToInt = () =>
-    Transform(({ value }) => {
+export const ToInt = () => {
+    return Transform(({ value }) => {
         return typeof value === 'string' && /^-?\d+$/.test(value.trim()) ? Number(value) : value;
     });
+};
 
-export const ToBool = () =>
-    Transform(({ value }) => {
+export const ToBool = () => {
+    return Transform(({ value }) => {
         if (typeof value !== 'string') return value;
         const normalised = value.trim().toLowerCase();
         if (['true', '1', 'yes', 'on'].includes(normalised)) return true;
         if (['false', '0', 'no', 'off'].includes(normalised)) return false;
         return value;
     });
+};
 
-export const ToList = () =>
-    Transform(({ value }) =>
-        typeof value === 'string'
-            ? value
-                  .split(',')
-                  .map((item) => item.trim())
-                  .filter(Boolean)
-            : (value ?? []),
-    );
+function splitList(value: string): string[] {
+    const items: string[] = [];
+    for (const raw of value.split(',')) {
+        const item = raw.trim();
+        if (item) items.push(item);
+    }
+    return items;
+}
+
+export const ToList = () => Transform(({ value }) => (typeof value === 'string' ? splitList(value) : (value ?? [])));

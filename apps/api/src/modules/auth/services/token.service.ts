@@ -3,7 +3,14 @@ import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ErrorCode } from '@app/contracts';
 import { AppConfigService, AppException } from '@app/core';
-import { RefreshTokensRepository, type TransactionalAdapterTypeOrm, TransactionHost, type UserEntity, UsersRepository } from '@app/database';
+import {
+    type RefreshTokenEntity,
+    RefreshTokensRepository,
+    type TransactionalAdapterTypeOrm,
+    TransactionHost,
+    type UserEntity,
+    UsersRepository,
+} from '@app/database';
 import type { ClientContext } from '../types/auth.types.js';
 
 export interface IssuedAccessToken {
@@ -52,25 +59,8 @@ export class TokenService {
     }
 
     async rotate(presented: string, client: ClientContext): Promise<{ user: UserEntity; tokens: IssuedTokens }> {
-        const outcome = await this.txHost.withTransaction(async (): Promise<RotationOutcome> => {
-            const current = await this.refreshTokens.findByHashForUpdate(hashRefreshToken(presented));
-            if (!current) return { kind: 'invalid' };
-
-            if (current.revokedAt) {
-                await this.refreshTokens.revokeFamily(current.userId, current.familyId, 'reuse_detected');
-                return { kind: 'reused' };
-            }
-            if (current.expiresAt.getTime() <= Date.now()) return { kind: 'invalid' };
-
-            const user = await this.users.findActiveById(current.userId);
-            if (!user) return { kind: 'invalid' };
-
-            const next = await this.createRefreshToken(user.id, current.familyId, client);
-            await this.refreshTokens.markRotated(user.id, current.id, next.id);
-            return { kind: 'rotated', user, refreshToken: next.raw };
-        });
-
-        // Thrown outside the transaction, so the family revocation above is committed.
+        const outcome = await this.txHost.withTransaction(() => this.rotateInTransaction(presented, client));
+        // Thrown outside the transaction, so a family revocation is committed.
         if (outcome.kind === 'reused') {
             throw AppException.unauthorized('Refresh token was already used; please sign in again', ErrorCode.REFRESH_TOKEN_REUSED);
         }
@@ -89,6 +79,28 @@ export class TokenService {
 
     revokeAll(userId: string, reason: 'logout_all' | 'account_deleted' | 'password_reset' = 'logout_all'): Promise<number> {
         return this.refreshTokens.revokeAllForUser(userId, reason);
+    }
+
+    private async rotateInTransaction(presented: string, client: ClientContext): Promise<RotationOutcome> {
+        const current = await this.refreshTokens.findByHashForUpdate(hashRefreshToken(presented));
+        if (!current) return { kind: 'invalid' };
+        if (current.revokedAt) return this.handleReuse(current);
+        if (current.expiresAt.getTime() <= Date.now()) return { kind: 'invalid' };
+
+        const user = await this.users.findActiveById(current.userId);
+        if (!user) return { kind: 'invalid' };
+        return { kind: 'rotated', user, refreshToken: await this.replace(current, client) };
+    }
+
+    private async handleReuse({ userId, familyId }: RefreshTokenEntity): Promise<RotationOutcome> {
+        await this.refreshTokens.revokeFamily(userId, familyId, 'reuse_detected');
+        return { kind: 'reused' };
+    }
+
+    private async replace(current: RefreshTokenEntity, client: ClientContext): Promise<string> {
+        const next = await this.createRefreshToken(current.userId, current.familyId, client);
+        await this.refreshTokens.markRotated(current.userId, current.id, next.id);
+        return next.raw;
     }
 
     private async createRefreshToken(userId: string, familyId: string, client: ClientContext): Promise<{ id: string; raw: string }> {

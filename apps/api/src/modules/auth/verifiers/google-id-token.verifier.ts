@@ -20,26 +20,28 @@ export class GoogleIdTokenVerifier {
     ) {}
 
     async verify({ idToken }: GoogleSignInDto): Promise<VerifiedIdentity> {
+        const payload = await this.verifyToken(idToken);
+        if (!payload.sub || payload.email_verified !== true || typeof payload.email !== 'string') {
+            throw AppException.unauthorized('Google account email is not verified');
+        } else {
+            return {
+                provider: AuthProvider.GOOGLE,
+                subject: payload.sub,
+                email: payload.email.toLowerCase(),
+                emailVerified: true,
+                displayName: payload.name?.trim() || null,
+            };
+        }
+    }
+
+    private async verifyToken(idToken: string): Promise<GoogleClaims> {
         const audience = this.config.get('authConfig.googleClientIds');
         if (!audience.length) throw AppException.unauthorized('Google sign-in is not configured');
-
-        let payload: GoogleClaims;
         try {
-            ({ payload } = await jwtVerify<GoogleClaims>(idToken, this.jwks, { issuer: GOOGLE_ISSUERS, audience, algorithms: ['RS256'] }));
+            const { payload } = await jwtVerify<GoogleClaims>(idToken, this.jwks, { issuer: GOOGLE_ISSUERS, audience, algorithms: ['RS256'] });
+            return payload;
         } catch {
             throw AppException.unauthorized('Invalid Google ID token');
         }
-
-        if (!payload.sub || payload.email_verified !== true || typeof payload.email !== 'string') {
-            throw AppException.unauthorized('Google account email is not verified');
-        }
-
-        return {
-            provider: AuthProvider.GOOGLE,
-            subject: payload.sub,
-            email: payload.email.toLowerCase(),
-            emailVerified: true,
-            displayName: payload.name?.trim() || null,
-        };
     }
 }
