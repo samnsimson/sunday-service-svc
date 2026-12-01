@@ -89,7 +89,7 @@ export class AuthController {
     @HttpCode(HttpStatus.OK)
     @ApiOkResponse({ type: SessionDto })
     passwordVerifyEmail(@Body() body: VerifyEmailDto, @Req() req: Request): Promise<SessionDto> {
-        return this.passwords.verifyEmail(body.email, body.code, clientContext(req));
+        return this.passwords.verifyEmail(body.email, body.code, body.password, clientContext(req));
     }
 
     @Public()

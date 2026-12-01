@@ -40,7 +40,13 @@ export class PasswordSignInDto {
     password: string;
 }
 
-export class VerifyEmailDto extends EmailVerifyDto {}
+export class VerifyEmailDto extends EmailVerifyDto {
+    @ApiProperty({ maxLength: PASSWORD_MAX_LENGTH, format: 'password', description: 'The password chosen at sign-up' })
+    @IsString()
+    @MinLength(1)
+    @MaxLength(PASSWORD_MAX_LENGTH)
+    password: string;
+}
 
 export class ResendVerificationDto extends EmailStartDto {}
 

@@ -399,7 +399,7 @@ Each one:
 | Email → Send code | `POST /v1/auth/email/start` `{ email }` → **202** always | none (`@Public()`) |
 | Verify code → Verify and continue | `POST /v1/auth/email/verify` `{ email, code }` | `email-otp` (passport-custom) |
 | Password → Create account | `POST /v1/auth/password/sign-up` `{ email, password, displayName? }` → **202** always | none (`@Public()`) |
-| Password → Confirm email | `POST /v1/auth/password/verify-email` `{ email, code }` → session | none (`@Public()`) |
+| Password → Confirm email | `POST /v1/auth/password/verify-email` `{ email, code, password }` → session | none (`@Public()`) |
 | Password → Resend code | `POST /v1/auth/password/resend-verification` `{ email }` → **202** always | none (`@Public()`) |
 | Password → Sign in | `POST /v1/auth/password/sign-in` `{ email, password }` | `password` (passport-custom) |
 | Password → Forgot password | `POST /v1/auth/password/forgot` `{ email }` → **202** always | none (`@Public()`) |
@@ -439,7 +439,7 @@ All sign-in responses return `{ accessToken, accessTokenExpiresAt, refreshToken,
 - verification and reset codes use `OtpService` with their own `purpose`, so a code for one purpose never works for another
 - sign-up on an unverified email replaces its password and sends a new code; on a verified email it does nothing (still 202)
 - no session until the email is verified: password sign-in on an unverified account returns 403 `EMAIL_NOT_VERIFIED`; wrong credentials return 401 `INVALID_CREDENTIALS`
-- verify-email marks the email verified and returns a session with `isNewUser: true`
+- verify-email needs the code **and** the sign-up password (a later sign-up on the same unverified email replaces the password, so the code alone must not verify someone else's password); it marks the email verified and returns a session with `isNewUser: true`
 - forgot-password sends a reset code to any active account, including Apple/Google/code-only accounts, which lets them set a password
 - reset sets the password, marks the email verified, and revokes every refresh token (`password_reset`)
 - sign-up, resend and forgot use the OTP throttles; sign-in allows 10 per 15 min per email and 30 per hour per IP

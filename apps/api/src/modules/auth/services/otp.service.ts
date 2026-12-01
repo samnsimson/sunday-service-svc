@@ -2,7 +2,7 @@ import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ErrorCode, OtpPurpose } from '@app/contracts';
 import { AppConfigService, AppException, maskEmail } from '@app/core';
-import { EmailOtpsRepository, type TransactionalAdapterTypeOrm, TransactionHost } from '@app/database';
+import { type EmailOtpEntity, EmailOtpsRepository, type TransactionalAdapterTypeOrm, TransactionHost } from '@app/database';
 import { type CodeMailJob, MailQueue } from '@app/queue';
 
 export const OTP_MAX_ATTEMPTS = 5;
@@ -36,39 +36,50 @@ export class OtpService {
 
     async send(purpose: OtpPurpose, email: string, requestedIp: string | null): Promise<void> {
         const code = generateOtpCode();
-        const ttlMinutes = this.config.get('authConfig.otpTtlMinutes');
-        const expiresAt = new Date(Date.now() + ttlMinutes * 60_000);
-
-        await this.txHost.withTransaction(async () => {
-            await this.otps.supersedeUnconsumed(email, purpose);
-            await this.otps.create({ email, purpose, codeHash: this.hash(email, code), expiresAt, requestedIp });
-        });
-
-        try {
-            await this.senders[purpose]({ email, code, expiresAt: expiresAt.toISOString() });
-        } catch (err) {
-            this.logger.error(`Queueing ${purpose} code email to ${maskEmail(email)} failed: ${err instanceof Error ? err.message : 'unknown error'}`);
-        }
+        const expiresAt = await this.store(purpose, email, code, requestedIp);
+        await this.enqueue(purpose, { email, code, expiresAt: expiresAt.toISOString() });
     }
 
     async verify(purpose: OtpPurpose, email: string, code: string): Promise<void> {
         const otp = await this.otps.findLatestUnconsumed(email, purpose);
         if (!otp) throw this.invalid();
+        this.assertUsable(otp);
+        const attempts = await this.otps.registerAttempt(otp.id, OTP_MAX_ATTEMPTS);
+        if (attempts === null) throw this.locked();
+        if (!this.matches(otp.codeHash, email, code)) {
+            throw attempts >= OTP_MAX_ATTEMPTS ? this.locked() : this.invalid();
+        }
+        if (!(await this.otps.consume(otp.id))) throw this.invalid();
+    }
+
+    private async store(purpose: OtpPurpose, email: string, code: string, requestedIp: string | null): Promise<Date> {
+        const expiresAt = new Date(Date.now() + this.config.get('authConfig.otpTtlMinutes') * 60_000);
+        await this.txHost.withTransaction(async () => {
+            await this.otps.supersedeUnconsumed(email, purpose);
+            await this.otps.create({ email, purpose, codeHash: this.hash(email, code), expiresAt, requestedIp });
+        });
+        return expiresAt;
+    }
+
+    private async enqueue(purpose: OtpPurpose, job: CodeMailJob): Promise<void> {
+        try {
+            await this.senders[purpose](job);
+        } catch (err) {
+            this.logger.error(`Queueing ${purpose} code email to ${maskEmail(job.email)} failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+        }
+    }
+
+    private assertUsable(otp: EmailOtpEntity): void {
         if (otp.attempts >= OTP_MAX_ATTEMPTS) throw this.locked();
         if (otp.expiresAt.getTime() <= Date.now()) {
             throw AppException.unauthorized('This code has expired. Request a new one.', ErrorCode.OTP_EXPIRED);
         }
+    }
 
-        const attempts = await this.otps.registerAttempt(otp.id, OTP_MAX_ATTEMPTS);
-        if (attempts === null) throw this.locked();
-
-        const expected = Buffer.from(otp.codeHash, 'hex');
+    private matches(codeHash: string, email: string, code: string): boolean {
+        const expected = Buffer.from(codeHash, 'hex');
         const actual = Buffer.from(this.hash(email, code), 'hex');
-        if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
-            throw attempts >= OTP_MAX_ATTEMPTS ? this.locked() : this.invalid();
-        }
-
-        if (!(await this.otps.consume(otp.id))) throw this.invalid();
+        return expected.length === actual.length && timingSafeEqual(expected, actual);
     }
 
     private invalid(): AppException {

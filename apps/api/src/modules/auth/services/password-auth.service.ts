@@ -1,13 +1,19 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ErrorCode, OtpPurpose } from '@app/contracts';
 import { AppException } from '@app/core';
-import { type TransactionalAdapterTypeOrm, TransactionHost, UsersRepository } from '@app/database';
+import { isUniqueViolation, type TransactionalAdapterTypeOrm, TransactionHost, type UserEntity, UsersRepository } from '@app/database';
 import type { SessionDto } from '../dto/session.dto.js';
 import type { ClientContext } from '../types/auth.types.js';
 import { AuthService } from './auth.service.js';
 import { OtpService } from './otp.service.js';
 import { PasswordHasher } from './password-hasher.service.js';
 import { TokenService } from './token.service.js';
+
+type UserWithPassword = UserEntity & { passwordHash: string | null };
+
+const invalidCredentials = () => AppException.unauthorized('That email and password don’t match.', ErrorCode.INVALID_CREDENTIALS);
+const invalidCode = () => AppException.unauthorized('That code is not right. Check it and try again.', ErrorCode.OTP_INVALID);
+const emailNotVerified = () => new AppException(ErrorCode.EMAIL_NOT_VERIFIED, 'Confirm your email before signing in.', HttpStatus.FORBIDDEN);
 
 // SPEC-GAP: password auth isn't in the spec. Unverified accounts get no session; code-sending
 // endpoints always return 202 so they don't reveal which emails have accounts.
@@ -24,64 +30,82 @@ export class PasswordAuthService {
 
     async signUp(email: string, password: string, displayName: string | null, ip: string | null): Promise<void> {
         const passwordHash = await this.hasher.hash(password);
-        const existing = await this.users.findWithPasswordHashByEmail(email);
-        if (existing?.emailVerifiedAt) return;
-
-        if (existing) {
-            await this.users.setPasswordHash(existing.id, passwordHash);
-        } else {
-            await this.users.create({ email, emailVerifiedAt: null, displayName, passwordHash });
-        }
-        await this.otp.send(OtpPurpose.VERIFY_EMAIL, email, ip);
+        const saved = await this.savePendingPassword(email, passwordHash, displayName);
+        if (saved) await this.otp.send(OtpPurpose.VERIFY_EMAIL, email, ip);
     }
 
     async resendVerification(email: string, ip: string | null): Promise<void> {
         const user = await this.users.findWithPasswordHashByEmail(email);
-        if (!user || user.emailVerifiedAt || !user.passwordHash) return;
-        await this.otp.send(OtpPurpose.VERIFY_EMAIL, email, ip);
+        if (user && !user.emailVerifiedAt && user.passwordHash) {
+            await this.otp.send(OtpPurpose.VERIFY_EMAIL, email, ip);
+        }
     }
 
-    async verifyEmail(email: string, code: string, client: ClientContext): Promise<SessionDto> {
+    async verifyEmail(email: string, code: string, password: string, client: ClientContext): Promise<SessionDto> {
         await this.otp.verify(OtpPurpose.VERIFY_EMAIL, email, code);
-        const user = await this.users.findActiveByEmail(email);
-        if (!user) throw AppException.unauthorized('That code is not right. Check it and try again.', ErrorCode.OTP_INVALID);
-
-        const wasVerified = user.emailVerifiedAt !== null;
-        await this.users.markEmailVerified(user.id);
-        const verified = (await this.users.findActiveById(user.id)) ?? user;
-        const session = await this.auth.startSession(verified, client, !wasVerified);
-        if (!wasVerified) await this.auth.sendWelcome(verified);
+        const user = await this.findByCredentials(email, password);
+        const isNewUser = user.emailVerifiedAt === null;
+        const verified = await this.markVerified(user);
+        const session = await this.auth.startSession(verified, client, isNewUser);
+        if (isNewUser) await this.auth.sendWelcome(verified);
         return session;
     }
 
     async signIn(email: string, password: string, client: ClientContext): Promise<SessionDto> {
-        const user = await this.users.findWithPasswordHashByEmail(email);
-        const valid = await this.hasher.verify(password, user?.passwordHash ?? null);
-        if (!user || !valid) {
-            throw AppException.unauthorized('That email and password don’t match.', ErrorCode.INVALID_CREDENTIALS);
-        }
-        if (!user.emailVerifiedAt) {
-            throw new AppException(ErrorCode.EMAIL_NOT_VERIFIED, 'Confirm your email before signing in.', HttpStatus.FORBIDDEN);
-        }
+        const user = await this.findByCredentials(email, password);
+        if (!user.emailVerifiedAt) throw emailNotVerified();
         return this.auth.startSession(user, client, false);
     }
 
     async forgotPassword(email: string, ip: string | null): Promise<void> {
         const user = await this.users.findActiveByEmail(email);
-        if (!user) return;
-        await this.otp.send(OtpPurpose.RESET_PASSWORD, email, ip);
+        if (user) await this.otp.send(OtpPurpose.RESET_PASSWORD, email, ip);
     }
 
     async resetPassword(email: string, code: string, password: string): Promise<void> {
         await this.otp.verify(OtpPurpose.RESET_PASSWORD, email, code);
         const user = await this.users.findActiveByEmail(email);
-        if (!user) throw AppException.unauthorized('That code is not right. Check it and try again.', ErrorCode.OTP_INVALID);
+        if (!user) throw invalidCode();
+        await this.replacePassword(user.id, await this.hasher.hash(password));
+    }
 
-        const passwordHash = await this.hasher.hash(password);
-        await this.txHost.withTransaction(async () => {
-            await this.users.setPasswordHash(user.id, passwordHash);
-            await this.users.markEmailVerified(user.id);
-            await this.tokens.revokeAll(user.id, 'password_reset');
+    private async savePendingPassword(email: string, passwordHash: string, displayName: string | null): Promise<boolean> {
+        const existing = await this.users.findWithPasswordHashByEmail(email);
+        if (existing?.emailVerifiedAt) return false;
+        if (existing) {
+            await this.users.setPasswordHash(existing.id, passwordHash);
+            return true;
+        }
+        return this.createUnverifiedUser(email, passwordHash, displayName);
+    }
+
+    private async createUnverifiedUser(email: string, passwordHash: string, displayName: string | null): Promise<boolean> {
+        try {
+            await this.users.create({ email, emailVerifiedAt: null, displayName, passwordHash });
+            return true;
+        } catch (err) {
+            if (isUniqueViolation(err)) return false;
+            throw err;
+        }
+    }
+
+    private async findByCredentials(email: string, password: string): Promise<UserWithPassword> {
+        const user = await this.users.findWithPasswordHashByEmail(email);
+        const valid = await this.hasher.verify(password, user?.passwordHash ?? null);
+        if (!user || !valid) throw invalidCredentials();
+        return user;
+    }
+
+    private async markVerified(user: UserEntity): Promise<UserEntity> {
+        await this.users.markEmailVerified(user.id);
+        return (await this.users.findActiveById(user.id)) ?? user;
+    }
+
+    private replacePassword(userId: string, passwordHash: string): Promise<void> {
+        return this.txHost.withTransaction(async () => {
+            await this.users.setPasswordHash(userId, passwordHash);
+            await this.users.markEmailVerified(userId);
+            await this.tokens.revokeAll(userId, 'password_reset');
         });
     }
 }

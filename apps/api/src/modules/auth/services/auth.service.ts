@@ -33,12 +33,12 @@ export class AuthService {
         return this.toSession(user, tokens, isNewUser);
     }
 
-    async sendWelcome(user: UserEntity): Promise<void> {
-        if (!user.email) return;
+    async sendWelcome({ id, email, displayName }: UserEntity): Promise<void> {
+        if (!email) return;
         try {
-            await this.mailQueue.sendWelcome({ userId: user.id, email: user.email, displayName: user.displayName });
+            await this.mailQueue.sendWelcome({ userId: id, email, displayName });
         } catch (err) {
-            this.logger.error(`Queueing welcome email to ${maskEmail(user.email)} failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+            this.logger.error(`Queueing welcome email to ${maskEmail(email)} failed: ${err instanceof Error ? err.message : 'unknown error'}`);
         }
     }
 
@@ -95,17 +95,23 @@ export class AuthService {
     }
 
     private async refreshProfileFromIdentity(user: UserEntity, identity: VerifiedIdentity): Promise<UserEntity> {
-        let changed = false;
-        if (identity.emailVerified && !user.emailVerifiedAt && identity.email && user.email?.toLowerCase() === identity.email.toLowerCase()) {
-            await this.users.markEmailVerified(user.id);
-            await this.users.setPasswordHash(user.id, null);
-            changed = true;
-        }
-        if (identity.displayName && !user.displayName) {
-            await this.users.setDisplayNameIfEmpty(user.id, identity.displayName);
-            changed = true;
-        }
-        return changed ? ((await this.users.findActiveById(user.id)) ?? user) : user;
+        const verified = await this.verifyEmailFromIdentity(user, identity);
+        const named = await this.fillDisplayName(user, identity);
+        return verified || named ? ((await this.users.findActiveById(user.id)) ?? user) : user;
+    }
+
+    private async verifyEmailFromIdentity(user: UserEntity, identity: VerifiedIdentity): Promise<boolean> {
+        const sameEmail = !!identity.email && user.email?.toLowerCase() === identity.email.toLowerCase();
+        if (!identity.emailVerified || user.emailVerifiedAt || !sameEmail) return false;
+        await this.users.markEmailVerified(user.id);
+        await this.users.setPasswordHash(user.id, null);
+        return true;
+    }
+
+    private async fillDisplayName(user: UserEntity, identity: VerifiedIdentity): Promise<boolean> {
+        if (!identity.displayName || user.displayName) return false;
+        await this.users.setDisplayNameIfEmpty(user.id, identity.displayName);
+        return true;
     }
 
     private toSession(user: UserEntity, tokens: IssuedTokens, isNewUser: boolean): SessionDto {
