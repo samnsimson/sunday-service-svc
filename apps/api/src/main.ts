@@ -2,12 +2,13 @@ import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppConfigService } from '@app/core';
+import { AppLogger } from '@app/logger';
 import { AppModule } from './app.module.js';
 import { configureApp } from './bootstrap/configure-app.util.js';
 import { ObserveInstrument } from './observe/observe.module.js';
 
 async function bootstrap() {
-    const app = await NestFactory.create<NestExpressApplication>(AppModule, { instrument: ObserveInstrument, bufferLogs: true });
+    const app = await NestFactory.create<NestExpressApplication>(AppModule, { instrument: ObserveInstrument, logger: AppLogger.getLogger() });
     configureApp(app);
 
     const config = app.get(AppConfigService);

@@ -70,6 +70,12 @@
       ],
       "@app/mail/*": [
         "./libs/mail/src/*"
+      ],
+      "@app/logger": [
+        "./libs/logger/src/index.ts"
+      ],
+      "@app/logger/*": [
+        "./libs/logger/src/*"
       ]
     }
   },
