@@ -1,6 +1,6 @@
 import { Injectable, Logger, type Type } from '@nestjs/common';
 import { type Mailable, Mailer } from '@nestjs/mail';
-import { AppConfigService, maskEmail } from '@app/core';
+import { AppConfigService, LoggingUtils } from '@app/core';
 import type { CodeMailData } from './templates/types/code-mail-data.type.js';
 import { PasswordResetMail, SignInCodeMail, VerifyEmailMail, WelcomeMail } from './templates/index.js';
 
@@ -33,7 +33,7 @@ export class AccountMailer {
         const ttlMinutes = this.configService.get('authConfig.otpTtlMinutes');
         await this.mailer.send(mail, { to: email, data: { code, ttlMinutes } });
         if (this.configService.get('appConfig.isDevelopment')) {
-            this.logger.log(`[dev] ${label} code for ${maskEmail(email)}: ${code}`);
+            this.logger.log(`[dev] ${label} code for ${LoggingUtils.maskEmail(email)}: ${code}`);
         }
     }
 }

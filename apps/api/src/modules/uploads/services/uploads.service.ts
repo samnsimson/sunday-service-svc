@@ -10,8 +10,8 @@ import {
     TransactionHost,
 } from '@app/database';
 import { SermonQueue } from '@app/queue';
-import { chunkKey, StorageService } from '@app/storage';
-import { invalidField } from '../../../common/utils/invalid-field.util.js';
+import { StorageService, StorageUtils } from '@app/storage';
+import { CommonUtils } from '../../../common/utils/common.util.js';
 import type { SermonRefDto } from '../../sermons/dto/sermon/sermon-ref.dto.js';
 import type { ChunkDto } from '../dto/chunk.dto.js';
 import type { FinishRecordingDto } from '../dto/finish-recording.dto.js';
@@ -37,7 +37,7 @@ export class UploadsService {
 
     async presign(userId: string, sermonId: string, dto: PresignChunkDto): Promise<PresignedChunkDto> {
         await this.requireRecording(userId, sermonId);
-        const storageKey = chunkKey(userId, sermonId, dto.index);
+        const storageKey = StorageUtils.chunkKey(userId, sermonId, dto.index);
         await this.audioChunkRepo.upsertPending(userId, sermonId, { index: dto.index, storageKey, contentType: dto.contentType, sizeBytes: dto.sizeBytes });
         const { url, headers, expiresAt } = await this.storageService.presignPut(storageKey, { contentType: dto.contentType, contentLength: dto.sizeBytes });
         return { uploadUrl: url, method: 'PUT', headers, expiresAt: expiresAt.toISOString() };
@@ -63,7 +63,7 @@ export class UploadsService {
         const sermon = await this.requireSermon(userId, sermonId);
         if (sermon.status === SermonStatus.RECORDING) {
             const late = dto.marks.findIndex((mark) => mark.atMs > dto.durationMs);
-            if (late >= 0) throw invalidField(`marks.${late}.atMs`, 'marks must fall within durationMs');
+            if (late >= 0) throw CommonUtils.invalidField(`marks.${late}.atMs`, 'marks must fall within durationMs');
             await this.txHost.withTransaction(async () => {
                 const missing = this.missingChunks(await this.audioChunkRepo.listForSermon(userId, sermonId));
                 if (missing.length) throw uploadIncomplete('Some chunks are missing or unconfirmed', { missing });

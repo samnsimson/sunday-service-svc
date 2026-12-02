@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ErrorCode, OtpPurpose } from '@app/contracts';
 import { AppException } from '@app/core';
-import { isUniqueViolation, type TransactionalAdapterTypeOrm, TransactionHost, type UserEntity, UsersRepository } from '@app/database';
+import { DatabaseUtils, type TransactionalAdapterTypeOrm, TransactionHost, type UserEntity, UsersRepository } from '@app/database';
 import { SessionDto } from '../dto/session.dto.js';
 import type { ClientContext } from '../types/client-context.type.js';
 import { AuthService } from './auth.service.js';
@@ -84,7 +84,7 @@ export class PasswordAuthService {
             await this.userRepo.create({ email, emailVerifiedAt: null, displayName, passwordHash });
             return true;
         } catch (err) {
-            if (isUniqueViolation(err)) return false;
+            if (DatabaseUtils.isUniqueViolation(err)) return false;
             throw err;
         }
     }

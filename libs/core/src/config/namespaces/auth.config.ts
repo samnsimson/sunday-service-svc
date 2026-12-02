@@ -2,7 +2,7 @@ import { registerAs } from '@nestjs/config';
 import { IsDefined, IsInt, IsString, Matches, Max, Min, MinLength } from 'class-validator';
 import { DURATION_PATTERN } from '../constants/config.constant.js';
 import { Env } from '../env/env.js';
-import { durationToSeconds } from '../utils/duration-to-seconds.util.js';
+import { ConfigUtils } from '../utils/config.util.js';
 
 const SECRET_MESSAGE = '$property must be at least 32 characters (use 32+ random bytes)';
 
@@ -52,7 +52,7 @@ export const authConfig = registerAs('authConfig', () => {
     const env = Env.parse('authConfig', AuthEnv);
     return {
         accessSecret: env.JWT_ACCESS_SECRET,
-        accessTtlSeconds: durationToSeconds(env.JWT_ACCESS_TTL),
+        accessTtlSeconds: ConfigUtils.durationToSeconds(env.JWT_ACCESS_TTL),
         issuer: env.JWT_ISSUER,
         audience: env.JWT_AUDIENCE,
         refreshTtlDays: env.REFRESH_TOKEN_TTL_DAYS,

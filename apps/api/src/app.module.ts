@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
-import { AllExceptionsFilter, CoreModule, createValidationPipe, observeOptionsFactory, RequestLoggingInterceptor } from '@app/core';
+import { AllExceptionsFilter, CoreModule, observeOptionsFactory, RequestLoggingInterceptor, ValidationUtils } from '@app/core';
 import { DatabaseModule } from '@app/database';
 import { QueueModule } from '@app/queue';
 import { ThrottlingModule } from './common/throttling/throttling.module.js';
@@ -29,7 +29,7 @@ import { ObserveModule } from './observe/observe.module.js';
         UploadsModule,
     ],
     providers: [
-        { provide: APP_PIPE, useFactory: createValidationPipe },
+        { provide: APP_PIPE, useFactory: () => ValidationUtils.createValidationPipe() },
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
         { provide: APP_INTERCEPTOR, useClass: RequestLoggingInterceptor },
         { provide: APP_GUARD, useExisting: JwtAuthGuard },

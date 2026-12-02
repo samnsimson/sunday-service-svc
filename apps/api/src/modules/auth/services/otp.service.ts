@@ -2,11 +2,11 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { addMinutes, isPast } from 'date-fns';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ErrorCode, OtpPurpose } from '@app/contracts';
-import { AppConfigService, AppException, maskEmail } from '@app/core';
+import { AppConfigService, AppException, LoggingUtils } from '@app/core';
 import { type EmailOtpEntity, EmailOtpsRepository, type TransactionalAdapterTypeOrm, TransactionHost } from '@app/database';
 import { type CodeMailJobDto, MailQueue } from '@app/queue';
 import { OTP_MAX_ATTEMPTS } from '../constants/auth.constant.js';
-import { generateOtpCode } from '../utils/generate-otp-code.util.js';
+import { AuthUtils } from '../utils/auth.util.js';
 
 // SPEC-GAP: status codes for OTP failures aren't specified. Invalid/expired → 401, locked → 429.
 @Injectable()
@@ -31,7 +31,7 @@ export class OtpService {
     }
 
     async send(purpose: OtpPurpose, email: string, requestedIp: string | null): Promise<void> {
-        const code = generateOtpCode();
+        const code = AuthUtils.generateOtpCode();
         const expiresAt = await this.store(purpose, email, code, requestedIp);
         await this.enqueue(purpose, { email, code, expiresAt: expiresAt.toISOString() });
     }
@@ -59,7 +59,9 @@ export class OtpService {
         try {
             await this.senders[purpose](job);
         } catch (err) {
-            this.logger.error(`Queueing ${purpose} code email to ${maskEmail(job.email)} failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+            this.logger.error(
+                `Queueing ${purpose} code email to ${LoggingUtils.maskEmail(job.email)} failed: ${err instanceof Error ? err.message : 'unknown error'}`,
+            );
         }
     }
 

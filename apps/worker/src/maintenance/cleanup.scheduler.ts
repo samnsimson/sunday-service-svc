@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { AudioChunksRepository, SermonsRepository } from '@app/database';
-import { chunksPrefix, StorageService } from '@app/storage';
+import { StorageService, StorageUtils } from '@app/storage';
 import { ABANDONED_CHUNK_RETENTION_MS, ABANDONED_UPLOAD_IDLE_MS } from './constants/maintenance.constant.js';
 
 @Injectable()
@@ -25,7 +25,7 @@ export class CleanupScheduler {
     async purgeAbandonedChunks(): Promise<number> {
         const owners = await this.sermonRepo.findAbandonedChunkOwners(new Date(Date.now() - ABANDONED_CHUNK_RETENTION_MS));
         for (const { userId, sermonId } of owners) {
-            await this.storageService.deletePrefix(chunksPrefix(userId, sermonId));
+            await this.storageService.deletePrefix(StorageUtils.chunksPrefix(userId, sermonId));
             await this.audioChunkRepo.deleteForSermon(sermonId);
         }
         if (owners.length) this.logger.log(`Deleted the chunks of ${owners.length} abandoned upload(s)`);

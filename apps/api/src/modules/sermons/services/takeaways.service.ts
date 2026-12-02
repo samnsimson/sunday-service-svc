@@ -4,7 +4,7 @@ import { SermonsRepository } from '@app/database';
 import type { TakeawayDto } from '../dto/notes/takeaway.dto.js';
 import type { UpdateTakeawayDto } from '../dto/notes/update-takeaway.dto.js';
 import { SermonMapper } from '../mappers/sermon.mapper.js';
-import { sermonNotFound } from '../utils/sermon-not-found.util.js';
+import { SermonsUtils } from '../utils/sermons.util.js';
 
 @Injectable()
 export class TakeawaysService {
@@ -14,7 +14,7 @@ export class TakeawaysService {
     ) {}
 
     async update(userId: string, sermonId: string, takeawayId: string, dto: UpdateTakeawayDto): Promise<TakeawayDto> {
-        if (!(await this.sermonRepo.findOwnedById(userId, sermonId))) throw sermonNotFound();
+        if (!(await this.sermonRepo.findOwnedById(userId, sermonId))) throw SermonsUtils.sermonNotFound();
         if (!(await this.sermonRepo.findTakeaway(userId, sermonId, takeawayId))) throw AppException.notFound('Takeaway not found');
         await this.sermonRepo.updateTakeaway(userId, takeawayId, {
             ...(dto.done !== undefined && { done: dto.done }),

@@ -28,7 +28,7 @@ import { AuthService } from '../services/auth.service.js';
 import { OtpService } from '../services/otp.service.js';
 import { PasswordAuthService } from '../services/password-auth.service.js';
 import type { AuthUser } from '../types/auth-user.type.js';
-import { clientContext } from '../utils/client-context.util.js';
+import { AuthUtils } from '../utils/auth.util.js';
 
 @ApiTags('auth')
 @ApiDefaultResponse({ description: 'Error', type: ErrorResponseDto })
@@ -55,7 +55,7 @@ export class AuthController {
     @Post('email/start')
     @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED, response: MessageDto })
     async emailStart(@Body() body: EmailStartDto, @Req() req: Request): Promise<MessageDto> {
-        await this.otpService.send(OtpPurpose.SIGN_IN, body.email, clientContext(req).ip);
+        await this.otpService.send(OtpPurpose.SIGN_IN, body.email, AuthUtils.clientContext(req).ip);
         return { message: 'We sent a sign-in code to your email.' };
     }
 
@@ -68,20 +68,20 @@ export class AuthController {
     @Post('password/sign-up')
     @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED, response: MessageDto })
     async passwordSignUp(@Body() body: PasswordSignUpDto, @Req() req: Request): Promise<MessageDto> {
-        await this.passwordService.signUp(body.email, body.password, body.displayName ?? null, clientContext(req).ip);
+        await this.passwordService.signUp(body.email, body.password, body.displayName ?? null, AuthUtils.clientContext(req).ip);
         return { message: 'Check your email for a verification code to finish signing up.' };
     }
 
     @Post('password/verify-email')
     @ApiEndpoint({ public: true, response: SessionDto })
     passwordVerifyEmail(@Body() body: VerifyEmailDto, @Req() req: Request): Promise<SessionDto> {
-        return this.passwordService.verifyEmail(body.email, body.code, body.password, clientContext(req));
+        return this.passwordService.verifyEmail(body.email, body.code, body.password, AuthUtils.clientContext(req));
     }
 
     @Post('password/resend-verification')
     @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED, response: MessageDto })
     async passwordResendVerification(@Body() body: ResendVerificationDto, @Req() req: Request): Promise<MessageDto> {
-        await this.passwordService.resendVerification(body.email, clientContext(req).ip);
+        await this.passwordService.resendVerification(body.email, AuthUtils.clientContext(req).ip);
         return { message: 'If that email is waiting to be verified, we sent a new verification code to it.' };
     }
 
@@ -94,7 +94,7 @@ export class AuthController {
     @Post('password/forgot')
     @ApiEndpoint({ public: true, throttle: 'otpStart', status: HttpStatus.ACCEPTED, response: MessageDto })
     async passwordForgot(@Body() body: ForgotPasswordDto, @Req() req: Request): Promise<MessageDto> {
-        await this.passwordService.forgotPassword(body.email, clientContext(req).ip);
+        await this.passwordService.forgotPassword(body.email, AuthUtils.clientContext(req).ip);
         return { message: 'If an account exists for that email, we sent a password reset code to it.' };
     }
 
@@ -107,7 +107,7 @@ export class AuthController {
     @Post('refresh')
     @ApiEndpoint({ public: true, response: SessionDto })
     refresh(@Body() body: RefreshTokenDto, @Req() req: Request): Promise<SessionDto> {
-        return this.authService.refresh(body.refreshToken, clientContext(req));
+        return this.authService.refresh(body.refreshToken, AuthUtils.clientContext(req));
     }
 
     @Post('logout')

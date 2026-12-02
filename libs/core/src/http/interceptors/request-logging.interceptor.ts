@@ -4,7 +4,7 @@ import { TracerService } from '@nestjs/observe';
 import type { Response } from 'express';
 import type { Observable } from 'rxjs';
 import { SkipRequestLogging } from '../decorators/skip-request-logging.decorator.js';
-import { toMs } from '../../utils/to-ms.util.js';
+import { CoreUtils } from '../../utils/core.util.js';
 import type { RequestWithId } from '../types/request-with-id.type.js';
 
 @Injectable()
@@ -33,7 +33,7 @@ export class RequestLoggingInterceptor implements NestInterceptor {
                 event: finished ? 'http.request.completed' : 'http.request.aborted',
                 ...request,
                 'http.response.status_code': finished ? status : undefined,
-                duration_ms: toMs(performance.now() - startedAt),
+                duration_ms: CoreUtils.toMs(performance.now() - startedAt),
             };
             if (!finished || (status >= 400 && status < 500)) this.logger.warn(event);
             else if (status >= 500) this.logger.error(event);

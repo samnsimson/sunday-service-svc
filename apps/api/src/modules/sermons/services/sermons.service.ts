@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PAGE_LIMIT_DEFAULT, SermonStatus } from '@app/contracts';
 import { AppException } from '@app/core';
-import { SermonsRepository, type SermonDetailsPatch, type TransactionalAdapterTypeOrm, TransactionHost, UsersRepository } from '@app/database';
-import { sermonPrefix, StorageService } from '@app/storage';
+import { type SermonDetailsPatch, SermonsRepository, type TransactionalAdapterTypeOrm, TransactionHost, UsersRepository } from '@app/database';
+import { StorageService, StorageUtils } from '@app/storage';
 import type { LibraryPageDto } from '../dto/library/library-page.dto.js';
 import type { LibraryQueryDto } from '../dto/library/library-query.dto.js';
 import type { AudioUrlDto } from '../dto/sermon/audio-url.dto.js';
@@ -15,10 +15,8 @@ import type { TranscriptDto } from '../dto/sermon/transcript.dto.js';
 import type { UpdateSermonDto } from '../dto/sermon/update-sermon.dto.js';
 import { LibraryFilter } from '../enums/library-filter.enum.js';
 import { SermonMapper } from '../mappers/sermon.mapper.js';
-import { decodeLibraryCursor } from '../utils/decode-library-cursor.util.js';
-import { encodeLibraryCursor } from '../utils/encode-library-cursor.util.js';
-import { invalidField } from '../../../common/utils/invalid-field.util.js';
-import { sermonNotFound } from '../utils/sermon-not-found.util.js';
+import { SermonsUtils } from '../utils/sermons.util.js';
+import { CommonUtils } from '../../../common/utils/common.util.js';
 
 const SEARCHABLE_DETAILS: (keyof SermonDetailsPatch)[] = ['title', 'preacher', 'church', 'series'];
 
@@ -49,7 +47,7 @@ export class SermonsService {
 
     async status(userId: string, sermonId: string): Promise<SermonStatusDto> {
         const sermon = await this.sermonRepo.findOwnedById(userId, sermonId);
-        if (!sermon) throw sermonNotFound();
+        if (!sermon) throw SermonsUtils.sermonNotFound();
         const ready = sermon.status === SermonStatus.READY;
         return {
             status: sermon.status,
@@ -61,7 +59,7 @@ export class SermonsService {
 
     async audioUrl(userId: string, sermonId: string, startMs: number | undefined): Promise<AudioUrlDto> {
         const sermon = await this.sermonRepo.findOwnedById(userId, sermonId);
-        if (!sermon) throw sermonNotFound();
+        if (!sermon) throw SermonsUtils.sermonNotFound();
         if (!sermon.audioKey) throw AppException.notFound('No audio yet');
         const { url, expiresAt } = await this.storageService.presignGet(sermon.audioKey);
         return { url, expiresAt: expiresAt.toISOString(), startMs: startMs ?? null };
@@ -72,26 +70,26 @@ export class SermonsService {
         const rows = await this.sermonRepo.listForLibrary(userId, {
             search: query.query ?? null,
             highlightsOnly: query.filter === LibraryFilter.HIGHLIGHTS,
-            cursor: query.cursor ? decodeLibraryCursor(query.cursor) : null,
+            cursor: query.cursor ? SermonsUtils.decodeLibraryCursor(query.cursor) : null,
             limit,
         });
         const page = rows.slice(0, limit);
         const last = page.at(-1);
         return {
             items: page.map((row) => this.sermonMapper.toLibraryItem(row)),
-            nextCursor: rows.length > limit && last ? encodeLibraryCursor({ recordedAt: last.sermon.recordedAt, id: last.sermon.id }) : null,
+            nextCursor: rows.length > limit && last ? SermonsUtils.encodeLibraryCursor({ recordedAt: last.sermon.recordedAt, id: last.sermon.id }) : null,
         };
     }
 
     async get(userId: string, sermonId: string): Promise<SermonDto> {
         const sermon = await this.sermonRepo.findOwnedWithNotes(userId, sermonId);
-        if (!sermon) throw sermonNotFound();
+        if (!sermon) throw SermonsUtils.sermonNotFound();
         return this.sermonMapper.toSermon(sermon);
     }
 
     async transcript(userId: string, sermonId: string): Promise<TranscriptDto> {
         const sermon = await this.sermonRepo.findTranscript(userId, sermonId);
-        if (!sermon) throw sermonNotFound();
+        if (!sermon) throw SermonsUtils.sermonNotFound();
         return {
             segments: (sermon.transcript ?? []).map(({ startMs, endMs, speaker, text }) => ({ startMs, endMs, speaker, text })),
             sermonStartMs: sermon.sermonStartMs,
@@ -103,12 +101,12 @@ export class SermonsService {
         const patch = Object.fromEntries(Object.entries(dto).filter(([, value]) => value !== undefined)) as SermonDetailsPatch;
         await this.txHost.withTransaction(async () => {
             const sermon = await this.sermonRepo.findOwnedById(userId, sermonId);
-            if (!sermon) throw sermonNotFound();
+            if (!sermon) throw SermonsUtils.sermonNotFound();
             const start = patch.sermonStartMs === undefined ? sermon.sermonStartMs : patch.sermonStartMs;
             const end = patch.sermonEndMs === undefined ? sermon.sermonEndMs : patch.sermonEndMs;
-            if (start !== null && end !== null && start >= end) throw invalidField('sermonEndMs', 'sermonEndMs must be after sermonStartMs');
+            if (start !== null && end !== null && start >= end) throw CommonUtils.invalidField('sermonEndMs', 'sermonEndMs must be after sermonStartMs');
             if (sermon.durationMs !== null && ((start ?? 0) > sermon.durationMs || (end ?? 0) > sermon.durationMs)) {
-                throw invalidField('sermonEndMs', 'sermon bounds must be within the recording');
+                throw CommonUtils.invalidField('sermonEndMs', 'sermon bounds must be within the recording');
             }
             await this.sermonRepo.updateDetails(userId, sermonId, patch);
             if (SEARCHABLE_DETAILS.some((key) => key in patch)) await this.sermonRepo.refreshSearchVector(userId, sermonId);
@@ -118,8 +116,8 @@ export class SermonsService {
 
     // SPEC-GAP: the audio is deleted right away (best-effort) instead of by a scheduled cleanup.
     async remove(userId: string, sermonId: string): Promise<void> {
-        if (!(await this.sermonRepo.softDelete(userId, sermonId))) throw sermonNotFound();
-        await this.storageService.deletePrefix(sermonPrefix(userId, sermonId)).catch((error: unknown) => {
+        if (!(await this.sermonRepo.softDelete(userId, sermonId))) throw SermonsUtils.sermonNotFound();
+        await this.storageService.deletePrefix(StorageUtils.sermonPrefix(userId, sermonId)).catch((error: unknown) => {
             this.logger.warn(`Could not delete the audio of sermon ${sermonId}: ${error instanceof Error ? error.message : String(error)}`);
         });
     }
@@ -138,7 +136,7 @@ export class SermonsService {
     private writeSummary(userId: string, sermonId: string, next: (summaryAi: string | null) => string): Promise<SummaryDto> {
         return this.txHost.withTransaction(async () => {
             const sermon = await this.sermonRepo.findOwnedById(userId, sermonId);
-            if (!sermon) throw sermonNotFound();
+            if (!sermon) throw SermonsUtils.sermonNotFound();
             const summary = next(sermon.summaryAi);
             await this.sermonRepo.updateSummary(userId, sermonId, summary);
             await this.sermonRepo.refreshSearchVector(userId, sermonId);

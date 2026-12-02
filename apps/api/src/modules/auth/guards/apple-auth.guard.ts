@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { resolveUser } from '../utils/resolve-user.util.js';
+import { AuthUtils } from '../utils/auth.util.js';
 
 @Injectable()
 export class AppleAuthGuard extends AuthGuard('apple') {
     override handleRequest<TUser>(err: unknown, user: TUser | false): TUser {
-        return resolveUser(err, user);
+        return AuthUtils.resolveUser(err, user);
     }
 }

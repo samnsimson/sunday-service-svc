@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { maskEmail } from '@app/core';
+import { LoggingUtils } from '@app/core';
 import { AuthIdentitiesRepository, type TransactionalAdapterTypeOrm, TransactionHost, type UserEntity, UsersRepository } from '@app/database';
 import { MailQueue } from '@app/queue';
 import { toUser } from '../../users/mappers/user.mapper.js';
@@ -40,7 +40,7 @@ export class AuthService {
         try {
             await this.mailQueue.sendWelcome({ userId: id, email, displayName });
         } catch (err) {
-            this.logger.error(`Queueing welcome email to ${maskEmail(email)} failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+            this.logger.error(`Queueing welcome email to ${LoggingUtils.maskEmail(email)} failed: ${err instanceof Error ? err.message : 'unknown error'}`);
         }
     }
 

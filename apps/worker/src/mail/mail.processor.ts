@@ -2,9 +2,9 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { isPast, parseISO } from 'date-fns';
-import { maskEmail } from '@app/core';
+import { LoggingUtils } from '@app/core';
 import { AccountMailer } from '@app/mail';
-import { CodeMailJobDto, type CodeMailJobName, MAIL_QUEUE, MailJob, parseJobData, WelcomeMailJobDto } from '@app/queue';
+import { CodeMailJobDto, type CodeMailJobName, MAIL_QUEUE, MailJob, QueueUtils, WelcomeMailJobDto } from '@app/queue';
 
 type CodeSender = (email: string, code: string) => Promise<void>;
 
@@ -29,14 +29,14 @@ export class MailProcessor extends WorkerHost {
     }
 
     private async sendWelcome(job: Job): Promise<void> {
-        const { email, displayName } = await parseJobData(WelcomeMailJobDto, job.data);
+        const { email, displayName } = await QueueUtils.parseJobData(WelcomeMailJobDto, job.data);
         await this.mailer.sendWelcome(email, displayName ?? null);
     }
 
     private async sendCode(job: Job, send: CodeSender): Promise<void> {
-        const { email, code, expiresAt } = await parseJobData(CodeMailJobDto, job.data);
+        const { email, code, expiresAt } = await QueueUtils.parseJobData(CodeMailJobDto, job.data);
         if (isPast(parseISO(expiresAt))) {
-            this.logger.warn(`Skipping expired ${job.name} email to ${maskEmail(email)}`);
+            this.logger.warn(`Skipping expired ${job.name} email to ${LoggingUtils.maskEmail(email)}`);
             return;
         }
         await send(email, code);

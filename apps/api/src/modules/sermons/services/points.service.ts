@@ -6,13 +6,8 @@ import type { PointDto } from '../dto/notes/point.dto.js';
 import type { CreatePointDto } from '../dto/points/create-point.dto.js';
 import type { UpdatePointDto } from '../dto/points/update-point.dto.js';
 import { SermonMapper } from '../mappers/sermon.mapper.js';
-import { assertHighlights } from '../utils/assert-highlights.util.js';
-import { fitHighlights } from '../utils/fit-highlights.util.js';
-import { invalidField } from '../../../common/utils/invalid-field.util.js';
-import { normalizeVerseRefs } from '../utils/normalize-verse-refs.util.js';
-import { pointEditedAt } from '../utils/point-edited-at.util.js';
-import { pointNotFound } from '../utils/point-not-found.util.js';
-import { sermonNotFound } from '../utils/sermon-not-found.util.js';
+import { SermonsUtils } from '../utils/sermons.util.js';
+import { CommonUtils } from '../../../common/utils/common.util.js';
 
 @Injectable()
 export class PointsService {
@@ -26,12 +21,12 @@ export class PointsService {
         return this.txHost.withTransaction(async () => {
             await this.requireSermon(userId, sermonId);
             const highlights = dto.highlights ?? [];
-            assertHighlights(highlights, dto.text.length);
+            SermonsUtils.assertHighlights(highlights, dto.text.length);
             const point = await this.sermonRepo.createPoint(userId, sermonId, {
                 text: dto.text,
                 aiText: null,
                 highlights,
-                verseRefs: normalizeVerseRefs(dto.verseRefs ?? []),
+                verseRefs: SermonsUtils.normalizeVerseRefs(dto.verseRefs ?? []),
                 startMs: dto.startMs ?? null,
             });
             await this.sermonRepo.refreshSearchVector(userId, sermonId);
@@ -43,12 +38,12 @@ export class PointsService {
         return this.txHost.withTransaction(async () => {
             const point = await this.requirePoint(userId, sermonId, pointId);
             const text = dto.text ?? point.text;
-            if (dto.highlights) assertHighlights(dto.highlights, text.length);
+            if (dto.highlights) SermonsUtils.assertHighlights(dto.highlights, text.length);
             const patch: SermonPointPatch = {
                 text,
-                highlights: dto.highlights ?? fitHighlights(point.highlights, text.length),
-                ...(dto.verseRefs && { verseRefs: normalizeVerseRefs(dto.verseRefs) }),
-                ...(text !== point.text && { editedAt: pointEditedAt(point.aiText, text, new Date()) }),
+                highlights: dto.highlights ?? SermonsUtils.fitHighlights(point.highlights, text.length),
+                ...(dto.verseRefs && { verseRefs: SermonsUtils.normalizeVerseRefs(dto.verseRefs) }),
+                ...(text !== point.text && { editedAt: SermonsUtils.pointEditedAt(point.aiText, text, new Date()) }),
             };
             return this.write(userId, sermonId, point, patch);
         });
@@ -61,7 +56,7 @@ export class PointsService {
             return this.write(userId, sermonId, point, {
                 text: point.aiText,
                 editedAt: null,
-                highlights: fitHighlights(point.highlights, point.aiText.length),
+                highlights: SermonsUtils.fitHighlights(point.highlights, point.aiText.length),
             });
         });
     }
@@ -78,7 +73,7 @@ export class PointsService {
         return this.txHost.withTransaction(async () => {
             await this.requireSermon(userId, sermonId);
             const point = await this.sermonRepo.findPoint(userId, sermonId, pointId, true);
-            if (!point) throw pointNotFound();
+            if (!point) throw SermonsUtils.pointNotFound();
             if (!point.deletedAt) throw AppException.conflict("This point isn't deleted");
             if (Date.now() - point.deletedAt.getTime() > UNDO_DELETE_WINDOW_MS) throw AppException.conflict('The time to undo this delete has passed');
             await this.sermonRepo.undeletePoint(userId, sermonId, point);
@@ -91,7 +86,8 @@ export class PointsService {
         return this.txHost.withTransaction(async () => {
             await this.requireSermon(userId, sermonId);
             const live = new Set((await this.sermonRepo.listLivePoints(userId, sermonId)).map((point) => point.id));
-            if (ids.length !== live.size || ids.some((id) => !live.has(id))) throw invalidField('ids', 'ids must list every point of the sermon exactly once');
+            if (ids.length !== live.size || ids.some((id) => !live.has(id)))
+                throw CommonUtils.invalidField('ids', 'ids must list every point of the sermon exactly once');
             await this.sermonRepo.setPointPositions(userId, sermonId, ids);
             return (await this.sermonRepo.listLivePoints(userId, sermonId)).map((point) => this.sermonMapper.toPoint(point));
         });
@@ -104,13 +100,13 @@ export class PointsService {
     }
 
     private async requireSermon(userId: string, sermonId: string): Promise<void> {
-        if (!(await this.sermonRepo.findOwnedById(userId, sermonId))) throw sermonNotFound();
+        if (!(await this.sermonRepo.findOwnedById(userId, sermonId))) throw SermonsUtils.sermonNotFound();
     }
 
     private async requirePoint(userId: string, sermonId: string, pointId: string): Promise<SermonPointEntity> {
         await this.requireSermon(userId, sermonId);
         const point = await this.sermonRepo.findPoint(userId, sermonId, pointId);
-        if (!point) throw pointNotFound();
+        if (!point) throw SermonsUtils.pointNotFound();
         return point;
     }
 }

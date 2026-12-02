@@ -15,7 +15,7 @@ import {
 import type { ClientContext } from '../types/client-context.type.js';
 import type { IssuedAccessToken } from '../types/issued-access-token.type.js';
 import type { IssuedTokens } from '../types/issued-tokens.type.js';
-import { hashRefreshToken } from '../utils/hash-refresh-token.util.js';
+import { AuthUtils } from '../utils/auth.util.js';
 
 type RotationOutcome = { kind: 'rotated'; user: UserEntity; refreshToken: string } | { kind: 'reused' } | { kind: 'invalid' };
 
@@ -60,7 +60,7 @@ export class TokenService {
     }
 
     async revokePresented(userId: string, presented: string): Promise<void> {
-        const token = await this.refreshTokenRepo.findOwnedByHash(userId, hashRefreshToken(presented));
+        const token = await this.refreshTokenRepo.findOwnedByHash(userId, AuthUtils.hashRefreshToken(presented));
         if (token) {
             await this.refreshTokenRepo.revokeFamily(userId, token.familyId, 'logout');
         }
@@ -71,7 +71,7 @@ export class TokenService {
     }
 
     private async rotateInTransaction(presented: string, client: ClientContext): Promise<RotationOutcome> {
-        const current = await this.refreshTokenRepo.findByHashForUpdate(hashRefreshToken(presented));
+        const current = await this.refreshTokenRepo.findByHashForUpdate(AuthUtils.hashRefreshToken(presented));
         if (!current) return { kind: 'invalid' };
         if (current.revokedAt) return this.handleReuse(current);
         if (isPast(current.expiresAt)) return { kind: 'invalid' };
@@ -98,7 +98,7 @@ export class TokenService {
         const row = await this.refreshTokenRepo.create({
             userId,
             familyId,
-            tokenHash: hashRefreshToken(raw),
+            tokenHash: AuthUtils.hashRefreshToken(raw),
             expiresAt,
             userAgent: client.userAgent,
             ip: client.ip,

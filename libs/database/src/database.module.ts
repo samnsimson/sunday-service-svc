@@ -4,7 +4,7 @@ import { ClsPluginTransactional } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { ClsModule } from 'nestjs-cls';
 import { AppConfigService } from '@app/core';
-import { buildDataSourceOptions } from './data-source/build-data-source-options.util.js';
+import { DatabaseUtils } from './utils/database.util.js';
 import { ENTITIES, REPOSITORIES } from './constants/database.constant.js';
 
 @Global()
@@ -13,7 +13,7 @@ import { ENTITIES, REPOSITORIES } from './constants/database.constant.js';
         TypeOrmModule.forRootAsync({
             inject: [AppConfigService],
             useFactory: (config: AppConfigService) => ({
-                ...buildDataSourceOptions(config.get('databaseConfig')),
+                ...DatabaseUtils.buildDataSourceOptions(config.get('databaseConfig')),
                 retryAttempts: config.get('appConfig.isProduction') ? 10 : 2,
                 retryDelay: 1000,
             }),

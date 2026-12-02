@@ -1,6 +1,6 @@
 export * from './constants/database.constant.js';
 export * from './constants/sermon-search-vector-sql.constant.js';
-export * from './data-source/build-data-source-options.util.js';
+export * from './utils/database.util.js';
 export * from './database.module.js';
 export * from './entities/index.js';
 export * from './migrations/index.js';
@@ -28,4 +28,3 @@ export * from './types/typeorm-transaction-host.type.js';
 export * from './types/user-profile-patch.type.js';
 export * from './types/verse-index-row.type.js';
 export * from './types/verse-occurrence-row.type.js';
-export * from './utils/is-unique-violation.util.js';

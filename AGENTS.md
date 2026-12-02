@@ -39,6 +39,7 @@ One exported item per file. Never add a second export to an existing file. Put i
 - Name files `<kebab-name>.<kind>.ts`, where the kind is one of: `constant`, `type` (interfaces and type aliases), `enum`, `util`, `decorator`, `dto`, `guard`, `provider`, `job`, `error`, `service`, `repository`, `entity`, `module`, `controller`, `strategy`.
 - Group files by kind in folders inside their feature, for example `modules/auth/constants/`, `types/`, `utils/`, `decorators/`, `guards/`, `providers/`, `dto/<group>/`. Libraries follow the same layout under `libs/<lib>/src/`.
 - Each library exposes its files through `index.ts` barrels. Code outside a library imports it through its `@app/<lib>` alias. Code inside an app or library imports other files directly by relative path.
+- Utils: each module keeps its helper functions as static methods on one `<Module>Utils` class in `utils/<module>.util.ts` (for example `AuthUtils` in `modules/auth/utils/auth.util.ts`, `LoggingUtils` in `libs/core/src/logging/utils/logging.util.ts`). Add new helpers as methods on that class instead of creating another util file. Methods call each other as `<Module>Utils.method()`, never `this`, so they can be passed around unbound. Private helpers stay as unexported functions in the same file.
 - Allowed exceptions:
   - An `as const` object with a type of the same name (`export const ErrorCode = {...} as const; export type ErrorCode = ...`), in a `*.enum.ts` file.
   - A single destructuring export, such as `export const { ObserveModule, ObserveInstrument } = createObserveModule()`.
