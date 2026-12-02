@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { BIBLE_DATA_URLS } from '../constants/bible-data-urls.constant.js';
+import { BIBLE_DATA_URLS } from '../constants/bible.constant.js';
 import type { BibleTranslation } from '../types/bible-translation.type.js';
 import type { BibleVerse } from '../types/bible-verse.type.js';
 import type { VerseRef } from '../types/verse-ref.type.js';

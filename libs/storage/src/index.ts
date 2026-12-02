@@ -1,5 +1,4 @@
-export * from './constants/audio-disk.constant.js';
-export * from './constants/presign-ttl-minutes.constant.js';
+export * from './constants/storage.constant.js';
 export * from './storage.module.js';
 export * from './storage.service.js';
 export * from './types/presigned-download.type.js';

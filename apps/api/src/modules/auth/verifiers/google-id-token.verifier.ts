@@ -3,8 +3,7 @@ import { type JWTPayload, type JWTVerifyGetKey, jwtVerify } from 'jose';
 import { AuthProvider } from '@app/contracts';
 import { AppConfigService, AppException } from '@app/core';
 import type { GoogleSignInDto } from '../dto/index.js';
-import { GOOGLE_ISSUERS } from '../constants/google-issuers.constant.js';
-import { GOOGLE_JWKS } from '../constants/google-jwks.constant.js';
+import { GOOGLE_ISSUERS, GOOGLE_JWKS } from '../constants/auth.constant.js';
 import type { VerifiedIdentity } from '../types/verified-identity.type.js';
 
 interface GoogleClaims extends JWTPayload {

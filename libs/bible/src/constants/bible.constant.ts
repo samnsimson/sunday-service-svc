@@ -1,4 +1,10 @@
+import type { BibleTranslation } from '../types/bible-translation.type.js';
 import type { BibleBook } from '../types/bible-book.type.js';
+
+export const BIBLE_DATA_URLS: Record<BibleTranslation, URL> = {
+    KJV: new URL('../data/kjv.json', import.meta.url),
+    WEB: new URL('../data/web.json', import.meta.url),
+};
 
 const ORDINALS: Record<number, string[]> = {
     1: ['1', '1st', 'first', 'i'],

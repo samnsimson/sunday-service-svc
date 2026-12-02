@@ -1,5 +1,4 @@
-export * from './constants/page-limit-default.constant.js';
-export * from './constants/page-limit-max.constant.js';
+export * from './constants/contracts.constant.js';
 export * from './enums/auth-provider.enum.js';
 export * from './enums/error-code.enum.js';
 export * from './enums/otp-purpose.enum.js';

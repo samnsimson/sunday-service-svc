@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Response } from 'express';
-import { REQUEST_ID_HEADER } from './constants/request-id-header.constant.js';
+import { REQUEST_ID_HEADER } from './constants/http.constant.js';
 import type { RequestWithId } from './types/request-with-id.type.js';
 
 const SAFE_ID = /^[A-Za-z0-9._:-]{8,128}$/;

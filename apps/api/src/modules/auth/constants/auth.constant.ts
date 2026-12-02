@@ -1,0 +1,10 @@
+export const APPLE_ISSUER = 'https://appleid.apple.com';
+export const APPLE_JWKS = Symbol('APPLE_JWKS');
+export const GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
+export const GOOGLE_JWKS = Symbol('GOOGLE_JWKS');
+export const IS_PUBLIC_KEY = 'isPublic';
+export const OTP_MAX_ATTEMPTS = 5;
+export const OTP_START_THROTTLE = 'otpStartThrottle';
+export const PASSWORD_MAX_LENGTH = 128;
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_SIGN_IN_THROTTLE = 'passwordSignInThrottle';

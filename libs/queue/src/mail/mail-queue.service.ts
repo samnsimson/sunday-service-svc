@@ -1,7 +1,7 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
 import type { Queue } from 'bullmq';
-import { MAIL_QUEUE } from './constants/mail-queue.constant.js';
+import { MAIL_QUEUE } from './constants/mail.constant.js';
 import { MailJob } from './enums/mail-job.enum.js';
 import type { CodeMailJobDto } from './dto/code-mail.dto.js';
 import type { WelcomeMailJobDto } from './dto/welcome-mail.dto.js';

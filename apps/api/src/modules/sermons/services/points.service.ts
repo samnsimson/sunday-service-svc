@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AppException } from '@app/core';
 import { type SermonPointEntity, type SermonPointPatch, SermonsRepository, type TransactionalAdapterTypeOrm, TransactionHost } from '@app/database';
-import { UNDO_DELETE_WINDOW_MS } from '../constants/undo-delete-window-ms.constant.js';
+import { UNDO_DELETE_WINDOW_MS } from '../constants/sermons.constant.js';
 import type { PointDto } from '../dto/notes/point.dto.js';
 import type { CreatePointDto } from '../dto/points/create-point.dto.js';
 import type { UpdatePointDto } from '../dto/points/update-point.dto.js';

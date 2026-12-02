@@ -42,6 +42,7 @@ One exported item per file. Never add a second export to an existing file. Put i
 - Allowed exceptions:
   - An `as const` object with a type of the same name (`export const ErrorCode = {...} as const; export type ErrorCode = ...`), in a `*.enum.ts` file.
   - A single destructuring export, such as `export const { ObserveModule, ObserveInstrument } = createObserveModule()`.
+  - Constants: each module keeps all of its constants in one `constants/<module>.constant.ts` file (for example `modules/auth/constants/auth.constant.ts`, `libs/core/src/logging/constants/logging.constant.ts`). Add new constants to that file instead of creating another. Split one out only when keeping it would create an import cycle (for example `libs/database/src/constants/sermon-search-vector-sql.constant.ts`, which `SermonsRepository` imports while `REPOSITORIES` imports `SermonsRepository`).
   - `index.ts` barrels.
 - Helpers that aren't exported may stay private inside the file that uses them.
 

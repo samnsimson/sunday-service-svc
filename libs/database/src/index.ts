@@ -1,5 +1,4 @@
-export * from './constants/entities.constant.js';
-export * from './constants/repositories.constant.js';
+export * from './constants/database.constant.js';
 export * from './constants/sermon-search-vector-sql.constant.js';
 export * from './data-source/build-data-source-options.util.js';
 export * from './database.module.js';

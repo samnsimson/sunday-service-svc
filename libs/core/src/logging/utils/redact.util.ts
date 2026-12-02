@@ -1,4 +1,4 @@
-import { REDACTED } from '../constants/redacted.constant.js';
+import { REDACTED } from '../constants/logging.constant.js';
 import { isSensitiveKey } from './is-sensitive-key.util.js';
 
 export function redact<T>(value: T, seen = new WeakSet<object>()): T {

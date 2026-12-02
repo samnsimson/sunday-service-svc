@@ -1,3 +1,7 @@
+export const OBSERVE_REDACTION_KEYS = ['code', 'otp', 'codeHash', 'rawNonce', 'uploadUrl', 'audioUrl', 'transcript', 'audioKey', 'storageKey'];
+
+export const REDACTED = '[REDACTED]';
+
 export const SENSITIVE_KEYS = [
     'authorization',
     'cookie',

@@ -1,4 +1,4 @@
-export * from './constants/mail-queue.constant.js';
+export * from './constants/mail.constant.js';
 export * from './enums/mail-job.enum.js';
 export * from './dto/code-mail.dto.js';
 export * from './dto/welcome-mail.dto.js';

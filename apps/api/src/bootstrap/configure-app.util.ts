@@ -2,7 +2,7 @@ import { VersioningType } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppConfigService, requestIdMiddleware } from '@app/core';
-import { JSON_BODY_LIMIT } from './constants/json-body-limit.constant.js';
+import { JSON_BODY_LIMIT } from './constants/bootstrap.constant.js';
 import { setupSwagger } from './setup-swagger.util.js';
 
 export function configureApp(app: NestExpressApplication): void {

@@ -5,3 +5,5 @@ import { observeConfig } from '../namespaces/observe.config.js';
 import { redisConfig } from '../namespaces/redis.config.js';
 
 export const CONFIGS = [appConfig, httpConfig, databaseConfig, redisConfig, observeConfig];
+
+export const DURATION_PATTERN = /^(\d+)([smhd])$/;

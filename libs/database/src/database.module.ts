@@ -5,8 +5,7 @@ import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-t
 import { ClsModule } from 'nestjs-cls';
 import { AppConfigService } from '@app/core';
 import { buildDataSourceOptions } from './data-source/build-data-source-options.util.js';
-import { ENTITIES } from './constants/entities.constant.js';
-import { REPOSITORIES } from './constants/repositories.constant.js';
+import { ENTITIES, REPOSITORIES } from './constants/database.constant.js';
 
 @Global()
 @Module({

@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { StorageModule as NestStorageModule, S3Disk } from '@nestjs/storage';
 import { AppConfigService, storageConfig } from '@app/core';
-import { AUDIO_DISK } from './constants/audio-disk.constant.js';
+import { AUDIO_DISK } from './constants/storage.constant.js';
 import { StorageService } from './storage.service.js';
 
 @Module({

@@ -3,7 +3,7 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ClsModule } from 'nestjs-cls';
 import { AppConfigService } from './config/app-config.service.js';
-import { CONFIGS } from './config/constants/configs.constant.js';
+import { CONFIGS } from './config/constants/config.constant.js';
 import type { RequestWithId } from './http/types/request-with-id.type.js';
 import { RedisModule } from './redis/redis.module.js';
 

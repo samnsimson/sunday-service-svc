@@ -1,6 +1,5 @@
 export * from './app-config.service.js';
-export * from './constants/configs.constant.js';
-export * from './constants/duration-pattern.constant.js';
+export * from './constants/config.constant.js';
 export * from './env/env-validation.error.js';
 export * from './env/env.js';
 export * from './namespaces/app.config.js';

@@ -1,4 +1,4 @@
-export * from './constants/books.constant.js';
+export * from './constants/bible.constant.js';
 export * from './types/bible-book.type.js';
 export * from './types/bible-translation.type.js';
 export * from './types/bible-verse.type.js';

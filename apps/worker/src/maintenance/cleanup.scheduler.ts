@@ -2,8 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { AudioChunksRepository, SermonsRepository } from '@app/database';
 import { chunksPrefix, StorageService } from '@app/storage';
-import { ABANDONED_CHUNK_RETENTION_MS } from './constants/abandoned-chunk-retention-ms.constant.js';
-import { ABANDONED_UPLOAD_IDLE_MS } from './constants/abandoned-upload-idle-ms.constant.js';
+import { ABANDONED_CHUNK_RETENTION_MS, ABANDONED_UPLOAD_IDLE_MS } from './constants/maintenance.constant.js';
 
 @Injectable()
 export class CleanupScheduler {

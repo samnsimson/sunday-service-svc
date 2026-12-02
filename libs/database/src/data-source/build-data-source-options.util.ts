@@ -1,5 +1,5 @@
 import type { DataSourceOptions } from 'typeorm';
-import { ENTITIES } from '../constants/entities.constant.js';
+import { ENTITIES } from '../constants/database.constant.js';
 import { MIGRATIONS } from '../migrations/index.js';
 import { SnakeNamingStrategy } from 'typeorm-naming-strategies';
 import type { DatabaseConnectionConfig } from '../types/database-connection-config.type.js';

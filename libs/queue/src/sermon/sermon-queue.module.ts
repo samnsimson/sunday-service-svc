@@ -1,6 +1,6 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
-import { SERMON_PROCESSING_QUEUE } from './constants/sermon-processing-queue.constant.js';
+import { SERMON_PROCESSING_QUEUE } from './constants/sermon.constant.js';
 import { SermonQueue } from './sermon-queue.service.js';
 
 @Module({

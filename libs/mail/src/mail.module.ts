@@ -3,7 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { InMemoryMailTransport, LogMailTransport, type MailTransport, MailModule as NestMailModule, PostmarkTransport, ResendTransport } from '@nestjs/mail';
 import { type AppConfig, AppConfigService, authConfig, mailConfig } from '@app/core';
 import { AccountMailer } from './account-mailer.service.js';
-import { MAIL_VIEWS } from './templates/constants/mail-views.constant.js';
+import { MAIL_VIEWS } from './templates/constants/mail.constant.js';
 import { HandlebarsTemplateEngine } from './templates/providers/handlebars-template-engine.provider.js';
 import { PasswordResetMail, SignInCodeMail, VerifyEmailMail, WelcomeMail } from './templates/index.js';
 

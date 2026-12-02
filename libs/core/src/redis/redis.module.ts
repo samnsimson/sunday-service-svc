@@ -1,7 +1,7 @@
 import { Global, Injectable, Logger, Module, OnApplicationShutdown } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { AppConfigService } from '../config/app-config.service.js';
-import { REDIS_CLIENT } from './constants/redis-client.constant.js';
+import { REDIS_CLIENT } from './constants/redis.constant.js';
 import { InjectRedis } from './decorators/inject-redis.decorator.js';
 
 @Injectable()

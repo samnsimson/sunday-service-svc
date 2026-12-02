@@ -1,4 +1,4 @@
-import { BOOKS } from '../constants/books.constant.js';
+import { BOOKS } from '../constants/bible.constant.js';
 
 const ORDER = new Map(BOOKS.map((book, index) => [book.osis, index]));
 

@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 import { NormalizeEmail } from '../../../../common/decorators/normalize-email.decorator.js';
-import { PASSWORD_MAX_LENGTH } from '../../constants/password-max-length.constant.js';
+import { PASSWORD_MAX_LENGTH } from '../../constants/auth.constant.js';
 
 export class PasswordSignInDto {
     @ApiProperty({ format: 'email', maxLength: 254, example: 'jane@example.com' })

@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDisk, StorageDisk, StorageFileNotFoundError } from '@nestjs/storage';
 import { addMinutes } from 'date-fns';
-import { AUDIO_DISK } from './constants/audio-disk.constant.js';
-import { PRESIGN_TTL_MINUTES } from './constants/presign-ttl-minutes.constant.js';
+import { AUDIO_DISK, PRESIGN_TTL_MINUTES } from './constants/storage.constant.js';
 import type { PresignedDownload } from './types/presigned-download.type.js';
 import type { PresignedUpload } from './types/presigned-upload.type.js';
 import type { StoredObject } from './types/stored-object.type.js';

@@ -1,5 +1,5 @@
 import type { CanActivate, HttpStatus, Type } from '@nestjs/common';
-import { THROTTLES } from '../constants/throttles.constant.js';
+import { THROTTLES } from '../constants/common.constant.js';
 
 export interface ApiEndpointOptions {
     status?: HttpStatus;

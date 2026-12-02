@@ -1,6 +1,6 @@
 import { registerAs } from '@nestjs/config';
 import { IsDefined, IsInt, IsString, Matches, Max, Min, MinLength } from 'class-validator';
-import { DURATION_PATTERN } from '../constants/duration-pattern.constant.js';
+import { DURATION_PATTERN } from '../constants/config.constant.js';
 import { Env } from '../env/env.js';
 import { durationToSeconds } from '../utils/duration-to-seconds.util.js';
 

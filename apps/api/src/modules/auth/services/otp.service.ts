@@ -5,7 +5,7 @@ import { ErrorCode, OtpPurpose } from '@app/contracts';
 import { AppConfigService, AppException, maskEmail } from '@app/core';
 import { type EmailOtpEntity, EmailOtpsRepository, type TransactionalAdapterTypeOrm, TransactionHost } from '@app/database';
 import { type CodeMailJobDto, MailQueue } from '@app/queue';
-import { OTP_MAX_ATTEMPTS } from '../constants/otp-max-attempts.constant.js';
+import { OTP_MAX_ATTEMPTS } from '../constants/auth.constant.js';
 import { generateOtpCode } from '../utils/generate-otp-code.util.js';
 
 // SPEC-GAP: status codes for OTP failures aren't specified. Invalid/expired → 401, locked → 429.

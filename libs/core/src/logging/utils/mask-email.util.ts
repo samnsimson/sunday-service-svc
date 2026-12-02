@@ -1,4 +1,4 @@
-import { REDACTED } from '../constants/redacted.constant.js';
+import { REDACTED } from '../constants/logging.constant.js';
 
 export function maskEmail(email: string): string {
     const at = email.indexOf('@');

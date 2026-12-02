@@ -1,7 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsInt, Max, Min } from 'class-validator';
-import { CHUNK_CONTENT_TYPES } from '../constants/chunk-content-types.constant.js';
-import { MAX_CHUNK_BYTES } from '../constants/max-chunk-bytes.constant.js';
+import { CHUNK_CONTENT_TYPES, MAX_CHUNK_BYTES } from '../constants/uploads.constant.js';
 
 export class PresignChunkDto {
     @ApiProperty({ minimum: 0, maximum: 999, description: '0-based chunk number; re-sending an index replaces that chunk' })

@@ -1,5 +1,5 @@
 import { secondsInDay, secondsInHour, secondsInMinute } from 'date-fns/constants';
-import { DURATION_PATTERN } from '../constants/duration-pattern.constant.js';
+import { DURATION_PATTERN } from '../constants/config.constant.js';
 
 const UNIT_SECONDS = { s: 1, m: secondsInMinute, h: secondsInHour, d: secondsInDay } as const;
 

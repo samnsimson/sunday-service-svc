@@ -9,6 +9,12 @@ import { SermonTakeawayEntity } from '../entities/sermon-takeaway.entity.js';
 import { SermonVerseEntity } from '../entities/sermon-verse.entity.js';
 import { SermonEntity } from '../entities/sermon.entity.js';
 import { UserEntity } from '../entities/user.entity.js';
+import { AudioChunksRepository } from '../repositories/audio-chunks.repository.js';
+import { AuthIdentitiesRepository } from '../repositories/auth-identities.repository.js';
+import { EmailOtpsRepository } from '../repositories/email-otps.repository.js';
+import { RefreshTokensRepository } from '../repositories/refresh-tokens.repository.js';
+import { SermonsRepository } from '../repositories/sermons.repository.js';
+import { UsersRepository } from '../repositories/users.repository.js';
 
 export const ENTITIES = [
     UserEntity,
@@ -23,3 +29,5 @@ export const ENTITIES = [
     SermonMarkEntity,
     AudioChunkEntity,
 ];
+
+export const REPOSITORIES = [UsersRepository, AuthIdentitiesRepository, EmailOtpsRepository, RefreshTokensRepository, SermonsRepository, AudioChunksRepository];
