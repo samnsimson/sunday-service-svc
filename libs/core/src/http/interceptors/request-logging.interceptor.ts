@@ -37,7 +37,7 @@ export class RequestLoggingInterceptor implements NestInterceptor {
     }
 
     private tags(req: RequestWithId): string {
-        const userId = (req.user as { id?: string } | undefined)?.id;
+        const userId = (req as RequestWithId & { user?: { id?: string } }).user?.id;
         return `${req.id ? ` req=${req.id}` : ''}${userId ? ` user=${userId}` : ''}`;
     }
 }
