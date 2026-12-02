@@ -1,15 +1,20 @@
 import { type CallHandler, type ExecutionContext, Injectable, Logger, type NestInterceptor } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { TracerService } from '@nestjs/observe';
 import type { Response } from 'express';
 import type { Observable } from 'rxjs';
 import { SkipRequestLogging } from '../decorators/skip-request-logging.decorator.js';
+import { toMs } from '../../utils/to-ms.util.js';
 import type { RequestWithId } from '../types/request-with-id.type.js';
 
 @Injectable()
 export class RequestLoggingInterceptor implements NestInterceptor {
     private readonly logger = new Logger('HTTP');
 
-    constructor(private readonly reflector: Reflector) {}
+    constructor(
+        private readonly reflector: Reflector,
+        private readonly tracer: TracerService,
+    ) {}
 
     intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
         if (context.getType() !== 'http' || this.skipped(context)) return next.handle();
@@ -17,17 +22,22 @@ export class RequestLoggingInterceptor implements NestInterceptor {
         const req = http.getRequest<RequestWithId>();
         const res = http.getResponse<Response>();
         const startedAt = performance.now();
-        const line = `${req.method} ${req.originalUrl.split('?')[0]}`;
-        const tags = this.tags(req);
+        const request = this.requestFields(req);
+        const summary = `${req.method} ${request['url.path']}`;
 
-        this.logger.log(`--> ${line}${tags}`);
         res.once('close', () => {
-            const ms = Math.round(performance.now() - startedAt);
-            if (!res.writableFinished) return this.logger.warn(`<-- ${line} aborted by client ${ms}ms${tags}`);
-            const message = `<-- ${line} ${res.statusCode} ${ms}ms${tags}`;
-            if (res.statusCode >= 500) this.logger.error(message);
-            else if (res.statusCode >= 400) this.logger.warn(message);
-            else this.logger.log(message);
+            const finished = res.writableFinished;
+            const status = res.statusCode;
+            const event = {
+                message: finished ? `${summary} ${status}` : `${summary} aborted by client`,
+                event: finished ? 'http.request.completed' : 'http.request.aborted',
+                ...request,
+                'http.response.status_code': finished ? status : undefined,
+                duration_ms: toMs(performance.now() - startedAt),
+            };
+            if (!finished || (status >= 400 && status < 500)) this.logger.warn(event);
+            else if (status >= 500) this.logger.error(event);
+            else this.logger.log(event);
         });
         return next.handle();
     }
@@ -36,8 +46,16 @@ export class RequestLoggingInterceptor implements NestInterceptor {
         return this.reflector.getAllAndOverride(SkipRequestLogging, [context.getHandler(), context.getClass()]) ?? false;
     }
 
-    private tags(req: RequestWithId): string {
-        const userId = (req as RequestWithId & { user?: { id?: string } }).user?.id;
-        return `${req.id ? ` req=${req.id}` : ''}${userId ? ` user=${userId}` : ''}`;
+    private requestFields(req: RequestWithId): Record<string, string | undefined> {
+        return {
+            'http.request.method': req.method,
+            'url.path': req.originalUrl.split('?')[0],
+            'http.route': (req.route as { path?: string } | undefined)?.path,
+            'request.id': req.id,
+            'user.id': (req as RequestWithId & { user?: { id?: string } }).user?.id,
+            'trace.trace_id': this.tracer.currentTraceId() ?? undefined,
+            'client.address': req.ip,
+            'user_agent.original': req.get('user-agent'),
+        };
     }
 }

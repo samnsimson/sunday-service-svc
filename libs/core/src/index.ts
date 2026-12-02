@@ -5,4 +5,5 @@ export * from './http/index.js';
 export * from './logging/index.js';
 export * from './observe/index.js';
 export * from './redis/index.js';
+export * from './utils/to-ms.util.js';
 export * from './validation/index.js';
