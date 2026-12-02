@@ -18,7 +18,8 @@ export class AppleStrategy extends PassportStrategy(Strategy, 'apple') {
     }
 
     async validate(req: Request): Promise<SessionDto> {
-        const identity = await this.verifier.verify(validateOrThrow(AppleSignInDto, req.body));
+        const body = validateOrThrow(AppleSignInDto, req.body);
+        const identity = await this.verifier.verify(body);
         return this.authService.signInWithIdentity(identity, clientContext(req));
     }
 }

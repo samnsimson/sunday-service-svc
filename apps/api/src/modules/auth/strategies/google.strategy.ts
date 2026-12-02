@@ -18,7 +18,8 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     }
 
     async validate(req: Request): Promise<SessionDto> {
-        const identity = await this.verifier.verify(validateOrThrow(GoogleSignInDto, req.body));
+        const body = validateOrThrow(GoogleSignInDto, req.body);
+        const identity = await this.verifier.verify(body);
         return this.authService.signInWithIdentity(identity, clientContext(req));
     }
 }
