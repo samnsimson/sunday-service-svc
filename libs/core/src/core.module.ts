@@ -6,7 +6,6 @@ import { AppCacheModule } from './cache/app-cache.module.js';
 import { AppConfigService } from './config/app-config.service.js';
 import { CONFIGS } from './config/constants/config.constant.js';
 import type { RequestWithId } from './http/types/request-with-id.type.js';
-import { RedisModule } from './redis/redis.module.js';
 
 @Global()
 @Module({
@@ -20,10 +19,9 @@ import { RedisModule } from './redis/redis.module.js';
                 idGenerator: (req: RequestWithId) => req.id ?? randomUUID(),
             },
         }),
-        RedisModule,
         AppCacheModule,
     ],
     providers: [{ provide: AppConfigService, useExisting: ConfigService }],
-    exports: [AppConfigService, RedisModule],
+    exports: [AppConfigService],
 })
 export class CoreModule {}

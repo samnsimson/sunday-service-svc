@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import type { ExecutionContext } from '@nestjs/common';
 import { minutesToMilliseconds } from 'date-fns';
+import { CACHE_MANAGER, type Cache } from '@nestjs/cache-manager';
 import { ThrottlerModule, type ThrottlerOptions } from '@nestjs/throttler';
-import { REDIS_CLIENT, type RedisClient } from '@app/core';
 import { OTP_START_THROTTLE, PASSWORD_SIGN_IN_THROTTLE } from '../../modules/auth/constants/auth.constant.js';
 import { CHUNK_PRESIGN_THROTTLE } from '../../modules/uploads/constants/uploads.constant.js';
 import { RedisThrottlerStorage } from './redis-throttler.storage.js';
@@ -31,8 +31,8 @@ const THROTTLERS: ThrottlerOptions[] = [
 @Module({
     imports: [
         ThrottlerModule.forRootAsync({
-            inject: [REDIS_CLIENT],
-            useFactory: (redis: RedisClient) => ({ storage: new RedisThrottlerStorage(redis), getTracker: defaultTracker, throttlers: THROTTLERS }),
+            inject: [CACHE_MANAGER],
+            useFactory: (cacheManager: Cache) => ({ storage: new RedisThrottlerStorage(cacheManager), getTracker: defaultTracker, throttlers: THROTTLERS }),
         }),
     ],
 })
