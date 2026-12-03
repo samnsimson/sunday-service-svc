@@ -1,28 +1,26 @@
-import { Injectable } from '@nestjs/common';
-import type { Redis } from 'ioredis';
-import { InjectRedis } from '@app/core';
+import { CACHE_MANAGER, type Cache } from '@nestjs/cache-manager';
+import { Inject, Injectable } from '@nestjs/common';
 import { UsersRepository } from '@app/database';
 
-const TTL_SECONDS = 60;
+const TTL_MS = 60_000;
 const key = (userId: string) => `auth:user-active:${userId}`;
 
 @Injectable()
 export class UserStatusCache {
     constructor(
-        @InjectRedis() private readonly redis: Redis,
+        @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
         private readonly userRepo: UsersRepository,
     ) {}
 
     async isActive(userId: string): Promise<boolean> {
-        const cached = await this.redis.get(key(userId)).catch(() => null);
-        if (cached !== null) return cached === '1';
-
+        const cached = await this.cacheManager.get<boolean>(key(userId)).catch(() => undefined);
+        if (cached !== undefined) return cached;
         const active = (await this.userRepo.findActiveById(userId)) !== null;
-        await this.redis.set(key(userId), active ? '1' : '0', 'EX', TTL_SECONDS).catch(() => undefined);
+        await this.cacheManager.set(key(userId), active, TTL_MS).catch(() => undefined);
         return active;
     }
 
     async markInactive(userId: string): Promise<void> {
-        await this.redis.set(key(userId), '0', 'EX', TTL_SECONDS);
+        await this.cacheManager.set(key(userId), false, TTL_MS);
     }
 }

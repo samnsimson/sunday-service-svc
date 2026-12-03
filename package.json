@@ -32,9 +32,11 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism"
   },
   "dependencies": {
+    "@keyv/redis": "^5.1.6",
     "@nestjs-cls/transactional": "^4.0.4",
     "@nestjs-cls/transactional-adapter-typeorm": "^2.0.4",
     "@nestjs/bullmq": "^12.0.2",
+    "@nestjs/cache-manager": "^12.0.5",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.0.1",
@@ -49,7 +51,9 @@
     "@nestjs/terminus": "^12.2.0",
     "@nestjs/throttler": "^6.8.0",
     "@nestjs/typeorm": "^12.0.3",
+    "@redis/client": "^5.10.0",
     "bullmq": "^6.7.10",
+    "cache-manager": "^7.2.9",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "date-fns": "^4.4.0",

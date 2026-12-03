@@ -1,5 +1,5 @@
 import type { ThrottlerStorage } from '@nestjs/throttler';
-import type { Redis } from 'ioredis';
+import type { RedisClient } from '@app/core';
 
 const SCRIPT = `
 local blockTtl = redis.call('PTTL', KEYS[2])
@@ -18,14 +18,17 @@ return { hits, ttl, 0, 0 }
 
 export class RedisThrottlerStorage implements ThrottlerStorage {
     constructor(
-        private readonly redis: Redis,
+        private readonly redis: RedisClient,
         private readonly prefix = 'throttle:',
     ) {}
 
     async increment(key: string, ttl: number, limit: number, blockDuration: number, throttlerName: string) {
         const base = `${this.prefix}${throttlerName}:${key}`;
         const block = blockDuration > 0 ? blockDuration : ttl;
-        const [totalHits, ttlMs, blocked, blockMs] = (await this.redis.eval(SCRIPT, 2, `${base}:hits`, `${base}:block`, ttl, limit, block)) as number[];
+        const [totalHits, ttlMs, blocked, blockMs] = (await this.redis.eval(SCRIPT, {
+            keys: [`${base}:hits`, `${base}:block`],
+            arguments: [String(ttl), String(limit), String(block)],
+        })) as number[];
         return {
             totalHits,
             timeToExpire: Math.ceil(ttlMs / 1000),

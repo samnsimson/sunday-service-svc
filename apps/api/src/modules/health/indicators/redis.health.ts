@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { HealthIndicatorService } from '@nestjs/terminus';
-import type { Redis } from 'ioredis';
-import { InjectRedis } from '@app/core';
+import { InjectRedis, type RedisClient } from '@app/core';
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
     const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`timeout after ${timeoutMs}ms`)), timeoutMs).unref());
@@ -12,7 +11,7 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
 export class RedisHealthIndicator {
     constructor(
         private readonly healthIndicatorService: HealthIndicatorService,
-        @InjectRedis() private readonly redis: Redis,
+        @InjectRedis() private readonly redis: RedisClient,
     ) {}
 
     async isHealthy(key: string, timeoutMs = 1500) {
