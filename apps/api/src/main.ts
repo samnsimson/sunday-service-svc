@@ -13,7 +13,7 @@ async function bootstrap() {
 
     const config = app.get(AppConfigService);
     const port = config.get('httpConfig.port');
-    await app.listen(port);
+    await app.listen(port, '0.0.0.0');
     Logger.log(`API listening on :${port}`, 'Bootstrap');
 }
 await bootstrap();
